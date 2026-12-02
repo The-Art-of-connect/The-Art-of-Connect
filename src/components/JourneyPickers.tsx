@@ -1,4 +1,5 @@
 "use client";
+import { waitForVoiceConnection } from "@/lib/journey-voice-connection";
 import { addRealtimeUsage, EMPTY_USAGE, type RealtimeUsage } from "@/lib/journey-voice-models";
 import { useRef, useState } from "react";
 
@@ -58,11 +59,14 @@ export function VoiceStudio({ minutes, initialStyle = "warm", initialTranscripts
   const [transcript, setTranscript] = useState(initialTranscripts);
   const [preview, setPreview] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("idle");
+  const [audioBlocked, setAudioBlocked] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [left, setLeft] = useState<number | null>(null);
   const [lines, setLines] = useState<string[]>([]);
   const ref = useRef<{
     pc?: RTCPeerConnection; dc?: RTCDataChannel; stream?: MediaStream; audio?: HTMLAudioElement; id?: string; tick?: number; idle?: number; idleLimit: number; idleLast?: number;
+    finishing?: boolean; disconnectTimer?: number;
     lines: string[]; family?: "live" | "realtime"; model?: string; speaker?: "Member" | "Journey"; usage: RealtimeUsage; liveSeconds?: number; closed?: () => void;
   }>({ idleLimit: 120, lines: [], usage: EMPTY_USAGE });
 
@@ -87,27 +91,41 @@ export function VoiceStudio({ minutes, initialStyle = "warm", initialTranscripts
 
   async function end(reasonText?: string) {
     const r = ref.current;
+    if (r.finishing) return;
+    r.finishing = true;
     window.clearInterval(r.tick); window.clearInterval(r.idle);
+    window.clearTimeout(r.disconnectTimer);
+    if (r.pc) r.pc.onconnectionstatechange = null;
+    if (r.dc) r.dc.onclose = null;
+    if (r.audio) r.audio.muted = true;
+    r.stream?.getTracks().forEach((track) => track.stop());
+    setAudioBlocked(false);
+    setReconnecting(false);
     // GPT-Live: ask OpenAI to finalize, and wait briefly for the final usage before hanging up.
     if (r.family === "live" && r.dc?.readyState === "open") {
       await new Promise<void>((resolve) => { r.closed = resolve; try { r.dc!.send(JSON.stringify({ type: "session.close" })); } catch { resolve(); } window.setTimeout(resolve, 6000); });
     }
-    r.pc?.close(); r.stream?.getTracks().forEach((t) => t.stop());
+    r.pc?.close();
     if (r.audio) { r.audio.srcObject = null; r.audio.remove(); }
-    setStatus("ended"); setLeft(null);
+    setLeft(null);
     if (r.id) {
       const id = r.id; r.id = undefined;
       if (onEnded && r.lines.length) onEnded(r.lines.join("\n"));
       const providerUsage: Record<string, number> | null = r.family === "live" ? (r.liveSeconds != null ? { seconds: r.liveSeconds } : null) : { ...r.usage };
       const res = await fetch("/api/journey/voice/end", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voiceSessionId: id, transcript: r.lines.join("\n"), saveTranscript: transcript, providerUsage }) }).then((x) => x.json()).catch(() => null);
       onUsage?.({ model: r.model ?? "", usage: providerUsage, seconds: Number(res?.seconds ?? 0) });
-      setNote(`${reasonText ? reasonText + " " : ""}Conversation ended${res?.seconds ? ` · ${Math.max(1, Math.round(res.seconds / 60))} minute${res.seconds >= 90 ? "s" : ""} used` : ""}.`);
+      setNote(reasonText ?? (res?.seconds ? `Conversation ended · ${Math.max(1, Math.round(res.seconds / 60))} minute${res.seconds >= 90 ? "s" : ""} used.` : "Conversation ended."));
+    } else {
+      setNote(reasonText ?? "Conversation ended.");
     }
+    setStatus("ended");
   }
 
   async function start() {
     setNote(null); setLines([]);
-    Object.assign(ref.current, { lines: [], usage: EMPTY_USAGE, liveSeconds: undefined, speaker: undefined, family: undefined });
+    setAudioBlocked(false);
+    setReconnecting(false);
+    Object.assign(ref.current, { lines: [], usage: EMPTY_USAGE, liveSeconds: undefined, speaker: undefined, family: undefined, finishing: false });
     if (onSavePrefs) onSavePrefs(voice, transcript).catch(() => null);
     setStatus("connecting");
     let stream: MediaStream;
@@ -117,72 +135,111 @@ export function VoiceStudio({ minutes, initialStyle = "warm", initialTranscripts
     } catch {
       setStatus("idle"); setNote("Journey needs permission to use your microphone. You can allow it in your browser settings, or chat in writing instead."); return;
     }
-    const pc = new RTCPeerConnection();
-    // A single audio element, attached to the page: iPhone Safari plays WebRTC audio reliably only from an in-page, inline element.
-    const audio = document.createElement("audio");
-    audio.autoplay = true; audio.setAttribute("playsinline", ""); audio.hidden = true;
-    document.body.appendChild(audio);
-    pc.ontrack = (e) => { if (audio.srcObject !== e.streams[0]) { audio.srcObject = e.streams[0]; audio.play().catch(() => setNote("Tap anywhere if you can't hear Journey.")); } };
-    stream.getAudioTracks().forEach((t) => pc.addTrack(t, stream));
-    const dc = pc.createDataChannel("oai-events");
-    Object.assign(ref.current, { pc, dc, stream, audio, idleLast: Date.now() });
-    dc.onmessage = (m) => {
-      try {
-        const ev = JSON.parse(m.data);
-        const r = ref.current;
-        if (typeof ev.type !== "string") return;
-        // GPT-Live events
-        if (ev.type === "session.input_transcript.delta" && ev.delta) say("Member", ev.delta, true);
-        else if (ev.type === "session.output_transcript.delta" && ev.delta) say("Journey", ev.delta, true);
-        else if ((ev.type === "session.usage.updated" || ev.type === "session.closed") && ev.usage?.seconds != null) r.liveSeconds = Number(ev.usage.seconds);
-        if (ev.type === "session.closed") r.closed?.();
-        // Realtime events
-        if (ev.type.startsWith("input_audio_buffer.speech") || ev.type.startsWith("response.")) r.idleLast = Date.now();
-        if (ev.type === "conversation.item.input_audio_transcription.completed" && ev.transcript) say("Member", ev.transcript, false);
-        if (ev.type === "response.output_audio_transcript.done" && ev.transcript) say("Journey", ev.transcript, false);
-        if (ev.type === "response.done" && ev.response?.usage) r.usage = addRealtimeUsage(r.usage, ev.response.usage);
-      } catch { /* ignore */ }
-    };
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
-    // GPT-Live exchanges a complete offer on the server, so wait for network candidates (up to 4 seconds).
-    if (pc.iceGatheringState !== "complete") {
-      await new Promise<void>((resolve) => {
-        const done = () => { if (pc.iceGatheringState === "complete") { pc.removeEventListener("icegatheringstatechange", done); resolve(); } };
-        pc.addEventListener("icegatheringstatechange", done);
-        window.setTimeout(resolve, 4000);
-      });
+    ref.current.stream = stream;
+    try {
+      const pc = new RTCPeerConnection();
+      ref.current.pc = pc;
+      // A single audio element, attached to the page: iPhone Safari plays WebRTC audio reliably only from an in-page, inline element.
+      const audio = document.createElement("audio");
+      audio.autoplay = true; audio.setAttribute("playsinline", ""); audio.hidden = true;
+      document.body.appendChild(audio);
+      ref.current.audio = audio;
+      pc.ontrack = (e) => {
+        audio.srcObject = e.streams[0] ?? new MediaStream([e.track]);
+        audio.play().catch(() => { if (!ref.current.finishing) setAudioBlocked(true); });
+      };
+      stream.getAudioTracks().forEach((t) => pc.addTrack(t, stream));
+      const dc = pc.createDataChannel("oai-events");
+      Object.assign(ref.current, { pc, dc, stream, audio, idleLast: Date.now() });
+      dc.onmessage = (m) => {
+        try {
+          const ev = JSON.parse(m.data);
+          const r = ref.current;
+          if (typeof ev.type !== "string") return;
+          // GPT-Live events
+          if (ev.type === "session.input_transcript.delta" && ev.delta) say("Member", ev.delta, true);
+          else if (ev.type === "session.output_transcript.delta" && ev.delta) say("Journey", ev.delta, true);
+          else if ((ev.type === "session.usage.updated" || ev.type === "session.closed") && ev.usage?.seconds != null) r.liveSeconds = Number(ev.usage.seconds);
+          if (ev.type === "session.closed") r.closed?.();
+          // Realtime events
+          if (ev.type.startsWith("input_audio_buffer.speech") || ev.type.startsWith("response.")) r.idleLast = Date.now();
+          if (ev.type === "conversation.item.input_audio_transcription.completed" && ev.transcript) say("Member", ev.transcript, false);
+          if (ev.type === "response.output_audio_transcript.done" && ev.transcript) say("Journey", ev.transcript, false);
+          if (ev.type === "response.done" && ev.response?.usage) r.usage = addRealtimeUsage(r.usage, ev.response.usage);
+        } catch { /* ignore */ }
+      };
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      // GPT-Live exchanges a complete offer on the server, so wait for network candidates (up to 4 seconds).
+      if (pc.iceGatheringState !== "complete") {
+        await new Promise<void>((resolve) => {
+          const finish = () => {
+            window.clearTimeout(timeout);
+            pc.removeEventListener("icegatheringstatechange", check);
+            resolve();
+          };
+          const check = () => { if (pc.iceGatheringState === "complete") finish(); };
+          const timeout = window.setTimeout(finish, 4000);
+          pc.addEventListener("icegatheringstatechange", check);
+          check();
+        });
+      }
+      const localSdp = pc.localDescription?.sdp ?? offer.sdp;
+      const r = await fetch("/api/journey/voice/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode, style: voice, ownerTest, lesson, discovery, model: voiceModel, sdp: localSdp }) }).then((x) => x.json()).catch(() => null);
+      if (!r?.ok) {
+        await end(r?.message ?? "Journey couldn't connect. Try again in a moment.");
+        return;
+      }
+      Object.assign(ref.current, { id: r.voiceSessionId, idleLimit: r.inactivitySeconds, family: r.family, model: r.model });
+      let answer: string | null;
+      if (r.family === "live") {
+        answer = r.answerSdp;
+      } else {
+        // Realtime: Journey greets once, deliberately, when the line opens.
+        answer = await fetch("https://api.openai.com/v1/realtime/calls", { method: "POST", body: localSdp, signal: AbortSignal.timeout(15_000), headers: { Authorization: `Bearer ${r.clientSecret}`, "Content-Type": "application/sdp" } }).then((x) => (x.ok ? x.text() : null)).catch(() => null);
+      }
+      if (!answer) throw new Error("Missing voice answer");
+      await pc.setRemoteDescription({ type: "answer", sdp: answer });
+      await waitForVoiceConnection(pc, dc);
+      if (r.family === "realtime") dc.send(JSON.stringify({ type: "response.create" }));
+
+      const handleConnectionChange = () => {
+        const session = ref.current;
+        window.clearTimeout(session.disconnectTimer);
+        if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+          void end("The connection dropped. You can start another conversation.");
+        } else if (pc.connectionState === "disconnected") {
+          setReconnecting(true);
+          session.disconnectTimer = window.setTimeout(() => {
+            void end("The connection dropped. You can start another conversation.");
+          }, 7000);
+        } else if (pc.connectionState === "connected") {
+          setReconnecting(false);
+        }
+      };
+      pc.onconnectionstatechange = handleConnectionChange;
+      dc.onclose = () => { void end("The connection dropped. You can start another conversation."); };
+      ref.current.idleLast = Date.now();
+      setStatus("live"); setMuted(false);
+      const stopAt = Date.now() + r.allowedSeconds * 1000;
+      setLeft(r.allowedSeconds);
+      ref.current.tick = window.setInterval(() => {
+        const left = Math.max(0, Math.round((stopAt - Date.now()) / 1000));
+        setLeft(left);
+        if (left <= 0) end("Your available voice minutes for this conversation were reached.");
+      }, 1000);
+      ref.current.idle = window.setInterval(() => {
+        if (Date.now() - (ref.current.idleLast ?? Date.now()) > ref.current.idleLimit * 1000) end("Ended after a quiet period to save your minutes.");
+      }, 5000);
+      handleConnectionChange();
+    } catch {
+      await end("Journey couldn't connect. Check your connection and try again.");
     }
-    const localSdp = pc.localDescription?.sdp ?? offer.sdp;
-    const r = await fetch("/api/journey/voice/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode, style: voice, ownerTest, lesson, discovery, model: voiceModel, sdp: localSdp }) }).then((x) => x.json()).catch(() => null);
-    if (!r?.ok) { pc.close(); stream.getTracks().forEach((t) => t.stop()); audio.remove(); setStatus("idle"); setNote(r?.message ?? "Talk to Journey isn't available right now."); return; }
-    Object.assign(ref.current, { id: r.voiceSessionId, idleLimit: r.inactivitySeconds, family: r.family, model: r.model });
-    let answer: string | null = null;
-    if (r.family === "live") {
-      answer = r.answerSdp;
-    } else {
-      // Realtime: Journey greets once, deliberately, when the line opens.
-      dc.onopen = () => { try { dc.send(JSON.stringify({ type: "response.create" })); } catch { /* the member can simply start speaking */ } };
-      answer = await fetch("https://api.openai.com/v1/realtime/calls", { method: "POST", body: localSdp, headers: { Authorization: `Bearer ${r.clientSecret}`, "Content-Type": "application/sdp" } }).then((x) => (x.ok ? x.text() : null)).catch(() => null);
-    }
-    if (!answer) { await end("Journey couldn't connect."); return; }
-    await pc.setRemoteDescription({ type: "answer", sdp: answer });
-    setStatus("live"); setMuted(false);
-    const stopAt = Date.now() + r.allowedSeconds * 1000;
-    setLeft(r.allowedSeconds);
-    ref.current.tick = window.setInterval(() => {
-      const left = Math.max(0, Math.round((stopAt - Date.now()) / 1000));
-      setLeft(left);
-      if (left <= 0) end("Your available voice minutes for this conversation were reached.");
-    }, 1000);
-    ref.current.idle = window.setInterval(() => {
-      if (Date.now() - (ref.current.idleLast ?? Date.now()) > ref.current.idleLimit * 1000) end("Ended after a quiet period to save your minutes.");
-    }, 5000);
   }
 
   function toggleMute() {
     const next = !muted; setMuted(next);
-    ref.current.stream?.getAudioTracks().forEach((t) => (t.enabled = !next));
+    ref.current.stream?.getAudioTracks().forEach((t) => (t.enabled = !next && status !== "paused"));
   }
   function togglePause() {
     const paused = status !== "paused";
@@ -205,6 +262,10 @@ export function VoiceStudio({ minutes, initialStyle = "warm", initialTranscripts
         )}
       </div>
       <p className="display mt-8 text-3xl text-gold-bright">{live ? (status === "paused" ? "Paused" : "Journey is listening") : "A space to be heard. A place to grow."}</p>
+      {reconnecting && <p className="mt-2 text-sm text-gold" role="status">Reconnecting to Journey…</p>}
+      {audioBlocked && <button type="button" onClick={() => {
+        void ref.current.audio?.play().then(() => setAudioBlocked(false)).catch(() => setAudioBlocked(true));
+      }} className="mt-4 rounded-full border border-gold/50 px-5 py-2 text-sm text-ivory">Enable Journey’s audio</button>}
       {left !== null && <p className="mt-2 text-sm text-gold">{mmss(left)} remaining in this conversation</p>}
 
       {!live && (voiceSummary ? (
@@ -239,7 +300,7 @@ export function VoiceStudio({ minutes, initialStyle = "warm", initialTranscripts
         </div>
       )}
       <label className="mx-auto mt-5 flex w-fit items-center gap-2 rounded-full border border-line-strong px-4 py-1.5 text-sm text-muted">
-        <input type="checkbox" checked={transcript} onChange={() => setTranscript(!transcript)} disabled={live} className="accent-[var(--champagne)]" /> Save a private transcript
+        <input type="checkbox" checked={transcript} onChange={() => setTranscript(!transcript)} disabled={live || status === "connecting"} className="accent-[var(--champagne)]" /> Save a private transcript
       </label>
       {note && <p className="mx-auto mt-4 max-w-md rounded-xl border border-gold/30 px-4 py-2 text-sm text-gold-bright" role="status">{note}</p>}
       {transcript && lines.length > 0 && <div className="mx-auto mt-4 max-h-48 max-w-md overflow-y-auto rounded-xl bg-white/5 p-3 text-left text-xs text-muted">{lines.map((l, i) => <p key={i}>{l}</p>)}</div>}

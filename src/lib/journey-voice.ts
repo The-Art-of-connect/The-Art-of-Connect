@@ -130,6 +130,14 @@ export async function startVoice(input: {
     return { ok: false, message: (input.ownerTest && typeof started === "string" && why[started]) || (started === "refused:in_progress" ? why[started] : "Talk to Journey is resting right now. Please try again later.") };
   }
   await db.from("journey_voice_sessions").update({ model, cents_per_minute: rate }).eq("id", started);
+  // No provider connection has been handed to the member. Release the reservation
+  // without counting setup time as time spent talking to Journey.
+  const releaseStartupReservation = async () => {
+    const { error } = await db.from("journey_voice_sessions")
+      .update({ ended_at: new Date().toISOString(), seconds_used: 0, cost_cents: 0 })
+      .eq("id", started).eq("user_id", viewer.id).is("ended_at", null);
+    return !error;
+  };
 
   if (previewVoice) {
     const sample = PREVIEW_SAMPLES[previewVoice.language] ?? PREVIEW_SAMPLES.en;
@@ -140,7 +148,7 @@ export async function startVoice(input: {
     }).catch(() => null);
     const json = res ? await res.json().catch(() => null) : null;
     if (!res?.ok || !json?.transport?.sdp || !json?.session?.id) {
-      await db.rpc("journey_voice_end", { p_id: started, p_user: viewer.id, p_transcript: "" });
+      await releaseStartupReservation();
       return { ok: false, message: `${previewVoice.name}: ${json?.error?.message ? String(json.error.message).slice(0, 200) : "OpenAI didn't accept this voice."}` };
     }
     return { ok: true, family: "live", answerSdp: String(json.transport.sdp), liveSessionId: String(json.session.id), voiceSessionId: started, allowedSeconds: allowed, inactivitySeconds: cfg.voice.inactivitySeconds, model, sample } as VoiceStart;
@@ -166,8 +174,9 @@ export async function startVoice(input: {
   const prefs = prefRow ? cleanPrefs({ ...prefRow, age: prefRow.age_style }) : { ...DEFAULT_PREFS, voice: VOICE_STYLES[input.style].voice };
   const instructions = foundation.instructions + topic;
   const fail = async (detail?: string) => {
-    await db.rpc("journey_voice_end", { p_id: started, p_user: viewer.id, p_transcript: "" });
-    return { ok: false as const, message: `Journey couldn't connect just now. No minutes were used.${input.ownerTest && detail ? ` OpenAI said: ${detail}` : ""}` };
+    const released = await releaseStartupReservation();
+    const recovery = released ? " No minutes were used. You can try again." : " Please try again in a moment.";
+    return { ok: false as const, message: `Journey couldn't connect just now.${recovery}${input.ownerTest && detail ? ` OpenAI said: ${detail}` : ""}` };
   };
 
   if (live) {
