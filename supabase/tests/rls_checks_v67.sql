@@ -2,11 +2,11 @@
 -- entitlements, Journey balance, billing and personal records stay their own, and shared relationship records survive.
 reset role;
 reset request.jwt.claim.sub;
-insert into public.test_signups (email) select 'v67-' || n || '@example.com' from generate_series(1, 14) n;
+insert into public.test_signups (email) select 'v67-' || n || '@example.com' from generate_series(1, 16) n;
 insert into auth.users (id, email, raw_user_meta_data)
   select ('00000000-0000-0000-0000-0000000067' || lpad(n::text, 2, '0'))::uuid, 'v67-' || n || '@example.com',
          jsonb_build_object('date_of_birth', '1980-01-01', 'display_name', 'V67 member ' || n)
-  from generate_series(1, 14) n;
+  from generate_series(1, 16) n;
 -- Pairs: (01,02) Elite+Free, (03,04) Executive+Professional, (05,06) one Couples, (07,08) both Couples,
 -- (09,10) downgrade, (11,12) separate, (13,14) cancel. Each subscription belongs to one person and is billed to them alone.
 insert into public.subscriptions (user_id, status, kind, tier_slug, experiences, couples_upgrade, addons, amount_cents, stripe_subscription_id) values
@@ -21,10 +21,16 @@ insert into public.subscriptions (user_id, status, kind, tier_slug, experiences,
   ('00000000-0000-0000-0000-000000006711', 'active', 'member', 'free', '{relationships}', true, '{}', 1999, 'sub_v67_11'),
   ('00000000-0000-0000-0000-000000006712', 'active', 'member', 'dual-society', '{business,relationships}', true, '{}', 8998, 'sub_v67_12'),
   ('00000000-0000-0000-0000-000000006713', 'active', 'member', 'free', '{relationships}', true, '{}', 1999, 'sub_v67_13'),
-  ('00000000-0000-0000-0000-000000006714', 'active', 'member', 'free', '{relationships}', true, '{}', 1999, 'sub_v67_14');
+  ('00000000-0000-0000-0000-000000006714', 'active', 'member', 'free', '{relationships}', true, '{}', 1999, 'sub_v67_14'),
+  ('00000000-0000-0000-0000-000000006715', 'active', 'member', 'executive-private', '{business,counseling,relationships}', false, '{}', 9999, 'sub_v67_15');
 -- Each partner's own purchased Journey credits (the journey balance that must never move between partners).
 insert into public.journey_message_credits (holder_id, source, messages, amount_cents, kind)
-  select ('00000000-0000-0000-0000-0000000067' || lpad(n::text, 2, '0'))::uuid, 'purchase', n, 57, 'messages' from generate_series(1, 14) n;
+  select ('00000000-0000-0000-0000-0000000067' || lpad(n::text, 2, '0'))::uuid, 'purchase', n, 57, 'messages' from generate_series(1, 16) n;
+-- Personal records of the partners who will separate (pair 11/12): private reflections and private milestones.
+insert into relationships.private_reflections (user_id, body) values
+  ('00000000-0000-0000-0000-000000006711', 'v67 private reflection 11'), ('00000000-0000-0000-0000-000000006712', 'v67 private reflection 12');
+insert into public.milestones (user_id, kind, title) values
+  ('00000000-0000-0000-0000-000000006711', 'career', 'v67 milestone 11'), ('00000000-0000-0000-0000-000000006712', 'career', 'v67 milestone 12');
 -- Couples, each with a shared goal (a shared milestone record). Pair 05/06 is linked through a real invitation below.
 insert into relationships.couples (id, created_by)
   select ('00000000-0000-0000-0000-0000000067c' || n)::uuid, ('00000000-0000-0000-0000-0000000067' || lpad((2 * n - 1)::text, 2, '0'))::uuid from generate_series(1, 7) n;
@@ -110,3 +116,61 @@ reset role;
 reset request.jwt.claim.sub;
 \echo 'v67-13) Elite expedited review stays $995 and switched off (expect 99500|f):'
 select expedited_fee_cents, expedited_fee_active from public.elite_settings;
+
+-- ── Founder verification requirements for the partner scenarios (directive 52) ────────────────────────────────────────
+\echo 'v67-14) Linking accounts triggers no charge and no inherited premium access: an Executive invites a Free member (expect before 1|9999|0|0|16, after t, 1|9999|0|0|16, couple 2):'
+insert into relationships.couples (id, created_by) values ('00000000-0000-0000-0000-0000000067c8', '00000000-0000-0000-0000-000000006715');
+insert into relationships.couple_members (couple_id, user_id) values ('00000000-0000-0000-0000-0000000067c8', '00000000-0000-0000-0000-000000006715');
+insert into relationships.partner_invitations (couple_id, inviter_id, invitee_email, token_hash)
+  values ('00000000-0000-0000-0000-0000000067c8', '00000000-0000-0000-0000-000000006715', 'v67-16@example.com', encode(sha256('v67-token-16'::bytea), 'hex'));
+select (select count(*) from public.subscriptions where user_id in ('00000000-0000-0000-0000-000000006715', '00000000-0000-0000-0000-000000006716')),
+       (select sum(amount_cents) from public.subscriptions where user_id in ('00000000-0000-0000-0000-000000006715', '00000000-0000-0000-0000-000000006716')),
+       (select count(*) from public.experience_access where user_id = '00000000-0000-0000-0000-000000006716' and status = 'active'),
+       cardinality(public.member_addons('00000000-0000-0000-0000-000000006716')),
+       public.journey_credits_remaining('00000000-0000-0000-0000-000000006716');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000006716';
+select relationships.accept_partner_invitation('v67-token-16') is not null;
+reset role;
+reset request.jwt.claim.sub;
+select (select count(*) from public.subscriptions where user_id in ('00000000-0000-0000-0000-000000006715', '00000000-0000-0000-0000-000000006716')),
+       (select sum(amount_cents) from public.subscriptions where user_id in ('00000000-0000-0000-0000-000000006715', '00000000-0000-0000-0000-000000006716')),
+       (select count(*) from public.experience_access where user_id = '00000000-0000-0000-0000-000000006716' and status = 'active'),
+       cardinality(public.member_addons('00000000-0000-0000-0000-000000006716')),
+       public.journey_credits_remaining('00000000-0000-0000-0000-000000006716');
+select count(*) from relationships.couple_members where couple_id = '00000000-0000-0000-0000-0000000067c8';
+
+\echo 'v67-15) An independently purchased add-on works without a membership upgrade: Couples on the Free foundation (expect free|couples-experience|t):'
+select tier_slug, array_to_string(public.member_addons(user_id), ','), 'relationships' = any (experiences) from public.subscriptions where user_id = '00000000-0000-0000-0000-000000006705';
+
+\echo 'v67-16) Separation deletes no personal record, purchased benefit or Journey minutes, for either partner (expect 11:1:1:active:11:1, 12:1:1:active:12:4):'
+select right(p::text, 2) || ':' || (select count(*) from relationships.private_reflections r where r.user_id = p) || ':' || (select count(*) from public.milestones m where m.user_id = p)
+       || ':' || (select status from public.subscriptions s where s.user_id = p) || ':' || public.journey_credits_remaining(p) || ':' || cardinality(public.member_addons(p))
+from unnest(array['00000000-0000-0000-0000-000000006711', '00000000-0000-0000-0000-000000006712']::uuid[]) p order by 1;
+
+\echo 'v67-17) Elite is never charged for an included service: every one of the seven add-ons is included (expect 7):'
+select count(*) from public.membership_addons where is_active and public.addon_included(slug, 'elite-concierge')
+  and slug in ('couples-experience','singles-experience','professional-experience','connect-360','my-intelligence-office','capital-funding','career-advancement');
+
+\echo 'v67-18) Journey minutes stay individual: a member cannot give themselves or move a partner''s credits (Share Your Journey is not built) (expect error, error, partner still sees 0 of theirs, 1|2):'
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000006702';
+insert into public.journey_message_credits (holder_id, source, messages, amount_cents, kind) values ('00000000-0000-0000-0000-000000006702', 'purchase', 50, 0, 'messages');
+update public.journey_message_credits set holder_id = '00000000-0000-0000-0000-000000006702' where holder_id = '00000000-0000-0000-0000-000000006701';
+select count(*) from public.journey_message_credits where holder_id = '00000000-0000-0000-0000-000000006701';
+reset role;
+reset request.jwt.claim.sub;
+select public.journey_credits_remaining('00000000-0000-0000-0000-000000006701') || '|' || public.journey_credits_remaining('00000000-0000-0000-0000-000000006702');
+
+\echo 'v67-19) Duplicate charges: checkout cannot start a second membership; a repeated Stripe event records one subscription; members cannot call the check (expect false|true, 1, error):'
+select public.can_start_membership_checkout('00000000-0000-0000-0000-000000006701') || '|' || public.can_start_membership_checkout('00000000-0000-0000-0000-000000006702');
+insert into public.subscriptions (user_id, status, kind, tier_slug, amount_cents, stripe_subscription_id) values ('00000000-0000-0000-0000-000000006702', 'active', 'member', 'free', 1999, 'sub_v67_02')
+  on conflict (stripe_subscription_id) do update set status = excluded.status;
+insert into public.subscriptions (user_id, status, kind, tier_slug, amount_cents, stripe_subscription_id) values ('00000000-0000-0000-0000-000000006702', 'active', 'member', 'free', 1999, 'sub_v67_02')
+  on conflict (stripe_subscription_id) do update set status = excluded.status;
+select count(*) from public.subscriptions where user_id = '00000000-0000-0000-0000-000000006702';
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000006702';
+select public.can_start_membership_checkout('00000000-0000-0000-0000-000000006702');
+reset role;
+reset request.jwt.claim.sub;

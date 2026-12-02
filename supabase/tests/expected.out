@@ -1609,3 +1609,24 @@ ERROR:  permission denied for table subscriptions
 0
 v67-13) Elite expedited review stays $995 and switched off (expect 99500|f):
 99500|f
+v67-14) Linking accounts triggers no charge and no inherited premium access: an Executive invites a Free member (expect before 1|9999|0|0|16, after t, 1|9999|0|0|16, couple 2):
+1|9999|0|0|16
+t
+1|9999|0|0|16
+2
+v67-15) An independently purchased add-on works without a membership upgrade: Couples on the Free foundation (expect free|couples-experience|t):
+free|couples-experience|t
+v67-16) Separation deletes no personal record, purchased benefit or Journey minutes, for either partner (expect 11:1:1:active:11:1, 12:1:1:active:12:4):
+11:1:1:active:11:1
+12:1:1:active:12:4
+v67-17) Elite is never charged for an included service: every one of the seven add-ons is included (expect 7):
+7
+v67-18) Journey minutes stay individual: a member cannot give themselves or move a partner's credits (Share Your Journey is not built) (expect error, error, partner still sees 0 of theirs, 1|2):
+ERROR:  permission denied for table journey_message_credits
+ERROR:  permission denied for table journey_message_credits
+0
+1|2
+v67-19) Duplicate charges: checkout cannot start a second membership; a repeated Stripe event records one subscription; members cannot call the check (expect false|true, 1, error):
+false|true
+1
+ERROR:  permission denied for function can_start_membership_checkout

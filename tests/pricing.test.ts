@@ -243,3 +243,20 @@ test("directive 52: an included add-on is never charged, even if a request asks 
   assert.equal(quote(open, sel(["business"], { addons: ["career-advancement"] })).monthlyTotal, 4999);
   assert.equal(quote(open, sel(["relationships"], { addons: ["connect-360"] })).monthlyTotal, 3999 + 2999);
 });
+
+test("directive 52: Elite is never charged for any included service, even if every add-on were for sale", () => {
+  const open = d52();
+  open.addons = open.addons.map((a) => ({ ...a, purchasable: true }));
+  const q = quote(open, sel([], { package: "elite-concierge", couples: true, addons: open.addons.map((a) => a.slug) }));
+  assert.equal(q.monthlyTotal, 24999);
+  assert.equal(q.addonsMonthly, 0);
+  assert.equal(q.couplesMonthly, 0);
+});
+
+test("directive 52: an independently purchased Couples Experience needs no membership upgrade", () => {
+  const n = normalizeSelection(d52(), sel([], { addons: ["couples-experience"] }));
+  assert.deepEqual(n.experiences, ["relationships"], "In Love (as a couple) is granted with the add-on");
+  const q = quote(d52(), n);
+  assert.equal(q.pkg?.slug, "free");
+  assert.equal(q.dueToday, 1999);
+});

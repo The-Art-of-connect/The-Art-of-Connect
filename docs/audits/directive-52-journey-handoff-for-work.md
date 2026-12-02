@@ -28,7 +28,19 @@ The `couples-membership` row ($10 member / $5 person) belongs to the retired joi
 
 Please don't add or stack an allowance until the founder approves one.
 
-## 3. Tests to run together after Work's change
+## 3. Share Your Journey (Work's area; rules await founder approval)
+
+Directive 52 lets members intentionally transfer unused minutes to another registered member. It recommends:
+
+- recipient opt-in;
+- an atomic ledger debit and credit;
+- idempotency and balance validation;
+- abuse controls and audit records;
+- keeping the original funding provenance.
+
+It isn't built, and today no one can move minutes. Security check v67-18 shows a member cannot create credits or reassign a partner's credits. When Work builds it, intentional transfer should be the **only** path by which a balance changes holder. Please update v67-18 together with us at that point.
+
+## 4. Tests to run together after Work's change
 
 | Scenario | Expected Journey result |
 |---|---|

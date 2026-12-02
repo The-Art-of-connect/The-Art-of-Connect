@@ -170,6 +170,16 @@ end;
 $$;
 grant execute on function public.get_public_pricing(boolean) to anon, authenticated;
 
+-- 7b. One membership subscription per member: checkout asks the database before creating a Stripe session, so a second
+--     membership (which would bill the same experiences twice) can never start. Server-only.
+create or replace function public.can_start_membership_checkout(p uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select not exists (select 1 from public.subscriptions s
+                     where s.user_id = p and s.kind = 'member' and s.status in ('active', 'trialing', 'past_due'));
+$$;
+revoke all on function public.can_start_membership_checkout(uuid) from public, anon, authenticated;
+grant execute on function public.can_start_membership_checkout(uuid) to service_role;
+
 -- 8. Development Tracker (directive 52). Honest stages: built and tested in the security suite; nothing is merged,
 --    deployed or operational until it is. The catalog is NOT complete until Sandbox checkout and activation are tested.
 insert into public.dev_tracker (key, area, title, detail, status, next_step, sort_order, designed, built, tests_passed, merged, deployed, operational, awaiting) values

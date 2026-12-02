@@ -36,6 +36,20 @@ Nothing in this report has been applied to the live database, published or switc
 
 A member cannot read a partner's entitlements, and members cannot change subscriptions (v67-12).
 
+**Your verification requirements (database checks v67-1 to v67-19, 728 database checks and 266 unit tests pass):**
+
+| Requirement | How it is verified |
+|---|---|
+| Membership privileges remain individual | v67-5, v67-6 and v67-9 to v67-12: each partner's add-ons and level come only from their own subscription; a member can't read a partner's entitlements |
+| Journey minutes remain individual | v67-9, v67-10, v67-11 and v67-18: balances unchanged through downgrade, separation and cancellation; a member can't create credits or move a partner's credits |
+| Linking accounts triggers no charge or inherited premium access | v67-7 and v67-14: Executive invites Free; before and after are identical (1 subscription, $99.99, 0 access, 0 add-ons, 16 credits) |
+| Independently purchased add-ons work without another upgrade | v67-15 plus a unit test: Couples on the Free foundation grants In Love (couple) at $19.99, with no membership required |
+| Separation deletes nothing personal | v67-10 and v67-16: private reflections, milestones, subscriptions, credits and add-ons are intact for both partners; the shared goal record remains |
+| Elite is never charged for included services | v67-17 plus a unit test: all seven add-ons are included; Elite with every add-on selected is still $249.99 |
+| Duplicate charges are prevented at checkout and on the server | v67-19 plus unit tests: (1) checkout asks the database (`can_start_membership_checkout`, server-only) and can't start a second membership; (2) a repeated Stripe event records one subscription; (3) included or held add-ons are dropped from every server quote |
+
+**Share Your Journey is not built.** Minutes can't be moved by anyone today (v67-18). It is a Journey balance feature, so it belongs to ChatGPT Work, and its transfer rules are still proposals awaiting your approval.
+
 **Journey allowance inheritance:** this is still open with ChatGPT Work. Journey reads a partner's subscription in `journey-server.ts`; the handoff note asks Work to remove that.
 
 ## 2. Membership pricing
@@ -90,7 +104,7 @@ The four that aren't sold yet show their price and say "Available once its conte
 | `membership_addons` | New columns `included_in` and `purchasable`; the 7 rows inserted (table empty today) |
 | `pricing_config` | Couples name and description updated; price set to 1999 (currently null) |
 | `experience_access` | Rows with `source = 'couples_upgrade'` revoked (0 live rows) |
-| Functions | `accept_partner_invitation` (no grant), `get_public_pricing` (add-on fields; provider prices withheld), and new `addon_included`, `member_addons`, `sync_couples_addon_price` |
+| Functions | `accept_partner_invitation` (no grant), `get_public_pricing` (add-on fields; provider prices withheld), and new `addon_included`, `member_addons`, `sync_couples_addon_price`, `can_start_membership_checkout` |
 | `dev_tracker` | 4 rows |
 
 **Backup before applying:**
@@ -111,6 +125,7 @@ update public.membership_packages set monthly_price_cents = 2999 where slug = 'p
 update public.membership_packages set monthly_price_cents = 5999 where slug = 'dual-society';
 update public.membership_packages set is_active = true where slug = 'couples-membership';
 drop trigger if exists sync_couples_addon_price on public.membership_addons;
+drop function if exists public.can_start_membership_checkout(uuid);  -- deploy the previous checkout code first
 update public.membership_addons set is_active = false where slug in ('couples-experience','singles-experience','professional-experience','connect-360','my-intelligence-office','capital-funding','career-advancement');
 update public.pricing_config set couples_upgrade_name = 'Couples upgrade',
   couples_upgrade_description = 'Adds a second, secure login for your partner and your shared relationship space.', couples_upgrade_monthly_cents = null;
@@ -121,6 +136,8 @@ commit;
 ```
 
 Revoked inherited access is not re-granted on rollback. There were 0 such rows.
+
+**Order:** apply this migration **before** merging pull request #119. The new checkout asks the database for `can_start_membership_checkout` and refuses to start if the function is missing, so it fails closed.
 
 **Access requested:**
 - A single Supabase personal access token with the **database_write** scope only.
