@@ -207,3 +207,21 @@ I'll start with the rules registry once you confirm this order.
 5. The provider fee ($99.99 / $999.90 proposed).
 6. Plan changes currently use Stripe proration. A downgrade creates a prorated credit, which conflicts with "No prorated ordinary refunds". Legal review is required before this is changed.
 7. Sandbox checkout end-to-end run (owner test session), to complete the catalog.
+
+## 8. Rollout log (founder authorization, December 2, 2026)
+
+| Step | Result |
+|---|---|
+| 1. Public registrations and Live payments off | `registrations_open` and `payments_live` both false (set 21:42:18 UTC), with audit_log entries. |
+| 2. Stripe in Sandbox; private QA available | Only the test secret key is configured; no live key exists. Staff test checkout and allowlisted QA sign-ups remain available while payments are off. |
+| 3. Backup and rollback | Backup `docs/audits/backups/d52-pre-migration-2026-12-02.json` (21:42:54 UTC). Rollback `docs/audits/backups/d52-rollback.sql`, tested on a throwaway database. |
+| 4. Migration applied | `20270209000001_d52_pricing_individual_couples.sql`, recorded in `schema_migrations`. |
+| 5. Prices verified | Monthly: Singles $39.99, Professional $49.99, Dual $69.99, Executive $99.99, Elite $249.99. Annual (10 months): $399.90, $499.90, $699.90, $999.90, $2,499.90. Couples Experience $19.99 per person per month, included in Elite. Seven add-ons present; four business add-ons held (not purchasable). The retired Couples Membership is inactive. Elite expedited fee $995, inactive. |
+| 6. Records intact | All 10 subscriptions unchanged (none updated by the migration). Entitlements unchanged. 11 complimentary access grants intact. 0 inherited partner grants existed. Profiles, private reflections and Journey usage unchanged. |
+| 7. GitHub checks and merge | All checks passed on 52c82ff; PR #119 squash-merged as 704020d. |
+| 8. Deployed and verified | Netlify deploy 6b1092504ea6e61d5ca6a54c is live. The membership page loads with no script errors. It shows "Membership enrollment opens soon" and no prices, because pricing is unpublished. All seven add-ons are listed, with the four held ones marked "Available once its contents are confirmed". The retired Couples Membership is not shown. Unauthenticated checkout returns 401. No provider prices are published. |
+| 9. Development Tracker | d52-pricing and d52-couples-individual: deployed. d52-addon-catalog and d52-provider-pricing: deployed, awaiting owner approval. None is marked operational until a Sandbox end-to-end checkout and the founder's approvals are complete. |
+
+**Still restricted:** public enrollment, live payments, published pricing, the four business add-ons and provider pricing.
+
+**Next:** the founder can revoke the temporary Supabase write token now.
