@@ -5,6 +5,7 @@ import { getViewer, hasRole } from "@/lib/auth";
 import { JourneyChat } from "@/components/JourneyChat";
 import { GoldRule, LuxCard, LuxSection, SafetyFooter } from "@/components/Lux";
 import { JourneyOrbHero } from "@/components/JourneyOrbHero";
+import { journeyVoiceOpen } from "@/lib/section-status";
 
 export const metadata = { title: "Journey" };
 
@@ -34,10 +35,11 @@ export default async function JourneyHome({ searchParams }: { searchParams: Prom
   const ownerTest = status.access === "staff" && hasRole(viewer, ["owner"]);
   const available = status.enabled && (status.access === "standard" || status.access === "enhanced" || ownerTest);
   const freeAccess = status.access === "none";
+  const voiceOpen = await journeyVoiceOpen();
   const reason = freeAccess ? "" : await journeyClosedReason();
   return (
     <>
-      <JourneyOrbHero showConversationLinks={!freeAccess} />
+      <JourneyOrbHero showConversationLinks={!freeAccess} showVoice={voiceOpen} />
 
       {freeAccess && (
         <div id="chat" className="mt-10 scroll-mt-24 rounded-[2rem] border border-champagne/50 bg-champagne/10 p-6 sm:p-8">
@@ -66,7 +68,7 @@ export default async function JourneyHome({ searchParams }: { searchParams: Prom
 
       <LuxSection eyebrow="Your Journey" title="More ways to grow">
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {MORE.filter((m) => !freeAccess || !["/app/journey/plus", "/app/journey/voice", "/app/journey/sessions"].includes(m.href)).map((m) => <LuxCard key={m.href} {...m} />)}
+          {MORE.filter((m) => (voiceOpen || m.href !== "/app/journey/voice") && (!freeAccess || !["/app/journey/plus", "/app/journey/voice", "/app/journey/sessions"].includes(m.href))).map((m) => <LuxCard key={m.href} {...m} />)}
         </div>
       </LuxSection>
 

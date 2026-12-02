@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 /** Journey's hero: a breathing orb of light over drifting gold waves. */
-export function JourneyOrbHero({ showConversationLinks }: { showConversationLinks: boolean }) {
+export function JourneyOrbHero({ showConversationLinks, showVoice = true }: { showConversationLinks: boolean; showVoice?: boolean }) {
   return (
     <section className="theme-dark relative overflow-hidden rounded-[28px] bg-ink">
       <div className="absolute inset-0 overflow-hidden">
@@ -16,8 +16,8 @@ export function JourneyOrbHero({ showConversationLinks }: { showConversationLink
           <p className="display rise rise-3 mt-4 text-2xl italic text-muted sm:text-3xl">Understanding. Clarity. Connection.</p>
           <p className="rise rise-3 mt-5 max-w-xl text-muted">Your personal connection concierge — a private space to be heard and a place to grow. Journey listens before advising, asks meaningful questions and helps you discover your own answers.</p>
           {showConversationLinks && <div className="rise rise-4 mt-7 flex flex-col gap-3 sm:flex-row">
-            <Link href="/app/journey/voice" className="btn btn-gold shimmer">Talk to Journey</Link>
-            <a href="#chat" className="btn btn-ghost">Chat with Journey</a>
+            {showVoice && <Link href="/app/journey/voice" className="btn btn-gold shimmer">Talk to Journey</Link>}
+            <a href="#chat" className={showVoice ? "btn btn-ghost" : "btn btn-gold"}>Chat with Journey</a>
           </div>}
         </div>
         <div className="relative order-first mx-auto aspect-square w-full max-w-[15rem] sm:max-w-sm lg:order-none">

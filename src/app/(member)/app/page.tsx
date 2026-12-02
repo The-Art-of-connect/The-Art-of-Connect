@@ -23,6 +23,7 @@ import { AskJourney } from "@/components/AskJourney";
 import { ExperienceDoors } from "@/components/ExperienceDoors";
 import { nextStep } from "@/lib/next-step";
 import { isQaAccount } from "@/lib/qa-access";
+import { journeyVoiceOpen } from "@/lib/section-status";
 
 const SOCIETY_NAME: Record<string, string> = { business: "The Professional Society", relationships: "The Personal Society", counseling: "The Art of Becoming" };
 const PHOTO: Record<string, string> = {
@@ -82,7 +83,7 @@ export default async function MemberHome({ searchParams }: { searchParams: Promi
       <section className="mb-10 rounded-[2rem] border border-line bg-[var(--surface,#fffdf8)] px-5 py-8 shadow-sm sm:px-10 sm:py-12">
         <p className="eyebrow">Your world. Your possibilities.</p>
         <h1 className="display mt-3 text-4xl leading-tight sm:text-5xl">What would you like to experience today?</h1>
-        <div className="mt-6 max-w-2xl"><AskJourney level={membership?.level ?? "free"} journey={nav.paid} /></div>
+        <div className="mt-6 max-w-2xl"><AskJourney level={membership?.level ?? "free"} journey={nav.paid} voice={await journeyVoiceOpen()} /></div>
         <div className="mt-8"><ExperienceDoors love={viewer.experiences.includes("relationships")} business={viewer.experiences.includes("business")} /></div>
         {!isInsidePreview(viewer) && <div className="mt-8"><GrowthPanel userId={viewer.id} compact /></div>}
       </section>
