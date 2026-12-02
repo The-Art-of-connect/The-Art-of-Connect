@@ -40,6 +40,10 @@ test("Journey is paid-only: visitors, free accounts, trials and unpaid grants ge
   assert.deepEqual(allowedCapabilities("none"), []);
 });
 
+test("a paid Couples add-on on the Free plan does not grant a Journey allowance", () => {
+  assert.equal(journeyAccessFor(paid({ packageSlug: "free", amountCents: 1999 })), "none");
+});
+
 test("paid members get standard access; Executive Private and Elite Concierge get enhanced", () => {
   assert.equal(journeyAccessFor(paid()), "standard");
   assert.equal(journeyAccessFor(paid({ packageSlug: "complete-society" })), "standard");

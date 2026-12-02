@@ -7,7 +7,6 @@ import { SessionRoom } from "@/components/SessionRoom";
 import { buy, setSessionObjective } from "@/app/actions/journey-member";
 import { hasAllAccess } from "@/lib/journey-commerce";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { membershipFor } from "@/lib/journey-server";
 
 export const metadata = { title: "Journey Private Sessions" };
 
@@ -31,7 +30,7 @@ export default async function Sessions() {
   const list = products?.length ? products : FALLBACK;
   const showPrices = Boolean(products?.length);
   const admin = createAdminClient();
-  const allAccess = live && admin ? await hasAllAccess(viewer.id, (await membershipFor(admin, viewer.id))?.holderId) : false;
+  const allAccess = live && admin ? await hasAllAccess(viewer.id) : false;
   return (
     <>
       <LuxHero eyebrow="Journey" title="Private Sessions" tagline="Focused. Structured. Entirely yours." tone="burgundy">

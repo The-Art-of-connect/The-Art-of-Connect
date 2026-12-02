@@ -33,9 +33,9 @@ export default async function Plus({ searchParams }: { searchParams: Promise<Rec
     : [{ data: null }, { data: null }, { data: [] }];
   const admin = createAdminClient();
   const m = live && admin ? await membershipFor(admin, viewer.id) : null;
-  const allAccess = live ? await hasAllAccess(viewer.id, m?.holderId) : false;
+  const allAccess = live ? await hasAllAccess(viewer.id) : false;
   // Pay-as-you-go: a member without a paid membership buys Journey credits (directive 51 §4).
-  const payg = live && !m;
+  const payg = live && (!m || m.membership.packageSlug === "free");
   const [{ data: voicePacks }, { data: cost }] = admin ? await Promise.all([
     admin.from("journey_voice_packages").select("slug, minutes, price_cents").eq("is_active", true).order("sort_order"),
     admin.from("journey_settings").select("text_cost_cents_per_message, voice_cost_cents_per_minute, card_fee_percent, card_fee_fixed_cents, message_packages_published").maybeSingle(),

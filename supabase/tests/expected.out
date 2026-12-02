@@ -63,10 +63,12 @@ v2-14) Licensed application without license (expect error):
 ERROR:  new row for relation "applications" violates check constraint "licensed_requires_license"
 v2-15) Coach application without license (expect ok, 1):
 1
+v3-0) Directive 52 approved monthly prices as migrated, before the checks below change any (expect personal-society:3999,professional-society:4999,dual-society:6999,executive-private:9999,elite-concierge:24999):
+personal-society:3999,professional-society:4999,dual-society:6999,executive-private:9999,elite-concierge:24999
 v3-1) Anonymous reads pricing tables directly (expect permission denied):
 ERROR:  permission denied for table experience_offerings
-v3-2) Public catalogue before publishing: names yes, prices hidden (expect 3, 6 active packages, null):
-3|6|
+v3-2) Public catalogue before publishing: names yes, prices hidden (expect 3, 5 active packages after directive 52 retired the joint Couples Membership, null):
+3|5|
 v3-3) Finance sets a package price and the annual incentive (expect 1):
 1
 v3-4) Finance tries to publish (expect error):
@@ -188,8 +190,8 @@ v6-10) Owner with MFA sees staff MFA status (expect at least 1 row):
 t
 v6-11) Anonymous visitor lists sessions (expect permission denied):
 ERROR:  permission denied for function list_sessions
-v7-1) Original prices preserved (expect 2999,3999,5999,9999,24999 | 2900,5900,9900):
-2999,3999,5999,9999,24999
+v7-1) Prices: Professional 2999 (set by v3 above), Singles, Dual 6999 (directive 52), Executive, Elite (expect 2999,3999,6999,9999,24999 | 2900,5900,9900):
+2999,3999,6999,9999,24999
 2900,5900,9900
 v7-2) Proposed prices (expect 2499,5999,4499,5499,7999):
 2499,5999,4499,5499,7999
@@ -222,8 +224,8 @@ v8-5) General staff (admin) sees no payments, subscriptions or promotions (expec
 0|0|0
 v8-6) General staff cannot preview draft prices (expect false):
 f
-v8-7) Finance prepares a price change; it is logged with who, previous and new value (expect finance@example.com|finance|5999|6499):
-finance@example.com|finance|5999|6499
+v8-7) Finance prepares a price change; it is logged with who, previous and new value (expect finance@example.com|finance|6999|6499):
+finance@example.com|finance|6999|6499
 v8-8) Finance cannot change launch switches (expect 0):
 0
 v8-9) A member cannot read the financial audit trail (expect 0):
@@ -1567,3 +1569,64 @@ refused:company_budget
 refused:off
 v66-5) Members cannot call these directly (expect error):
 ERROR:  permission denied for function journey_reserve_credit
+v67-1) Catalog: seven add-ons at the approved prices, one purchasable Couples Experience, joint Couples Membership retired (expect couples-experience:1999:t,singles-experience:3999:t,professional-experience:4999:t,connect-360:2999:f,my-intelligence-office:2499:f,capital-funding:1999:f,career-advancement:1499:f|1999|f):
+couples-experience:1999:t,singles-experience:3999:t,professional-experience:4999:t,connect-360:2999:f,my-intelligence-office:2499:f,capital-funding:1999:f,career-advancement:1499:f
+1999
+f
+v67-2) Annual billing charges 10 months, so $39.99 is $399.90 a year (monthly prices are checked in v3-0) (expect 10):
+10
+v67-3) Included experiences are never sold again: what each package already includes (expect t|t|t|f|f|t):
+t|t|t|f|f|t
+v67-4) Public catalog withholds unapproved provider prices (expect 0):
+0
+v67-5) Scenario 1, Elite linked to Free: Elite holds everything, the Free partner inherits nothing (expect 7|0|0|elite| with no level for the Free partner):
+7|0|0|elite|
+v67-6) Scenario 2, Executive linked to Professional: each holds only their own (expect capital-funding,career-advancement,connect-360,my-intelligence-office,professional-experience,singles-experience|career-advancement,professional-experience|executive| with no level for the Professional partner):
+capital-funding,career-advancement,connect-360,my-intelligence-office,professional-experience,singles-experience|career-advancement,professional-experience|executive|
+v67-7) Scenario 3, one partner buys Couples: the partner accepts the invitation and receives no access (expect t|couples-experience||relationships:revoked:couples_upgrade,business:active:comp):
+t
+couples-experience|
+business:active:comp,relationships:revoked:couples_upgrade
+v67-8) Scenario 4, both buy Couples: two separate subscriptions, each billed to its own member (expect 2|2|1999,6998):
+2
+2
+1999,6998
+v67-9) Scenario 5, one partner downgrades Executive to Professional: only their own access changes (expect before 7|1, after 3|1 (Professional: career, professional, couples), partner credits 10, shared goal 1|members 2):
+7|1
+3|1
+10
+1|2
+v67-10) Scenario 6, partners separate: memberships, credits and the shared goal record remain (expect left, 1,4 (Free+Couples | Dual+Couples), credits 11,12, shared goal 1):
+left
+1,4
+11,12
+1
+v67-11) Scenario 7, one partner cancels: their paid access ends; their credits stay theirs; the partner is untouched (expect 0|13|1|14|2):
+0|13|1|14|2
+v67-12) A member cannot read a partner's entitlements, and members cannot change subscriptions (expect error, 0):
+ERROR:  Not allowed
+ERROR:  permission denied for table subscriptions
+0
+v67-13) Elite expedited review stays $995 and switched off (expect 99500|f):
+99500|f
+v67-14) Linking accounts triggers no charge and no inherited premium access: an Executive invites a Free member (expect before 1|9999|0|0|16, after t, 1|9999|0|0|16, couple 2):
+1|9999|0|0|16
+t
+1|9999|0|0|16
+2
+v67-15) An independently purchased add-on works without a membership upgrade: Couples on the Free foundation (expect free|couples-experience|t):
+free|couples-experience|t
+v67-16) Separation deletes no personal record, purchased benefit or Journey minutes, for either partner (expect 11:1:1:active:11:1, 12:1:1:active:12:4):
+11:1:1:active:11:1
+12:1:1:active:12:4
+v67-17) Elite is never charged for an included service: every one of the seven add-ons is included (expect 7):
+7
+v67-18) Journey minutes stay individual: a member cannot give themselves or move a partner's credits (Share Your Journey is not built) (expect error, error, partner still sees 0 of theirs, 1|2):
+ERROR:  permission denied for table journey_message_credits
+ERROR:  permission denied for table journey_message_credits
+0
+1|2
+v67-19) Duplicate charges: checkout cannot start a second membership; a repeated Stripe event records one subscription; members cannot call the check (expect false|true, 1, error):
+false|true
+1
+ERROR:  permission denied for function can_start_membership_checkout

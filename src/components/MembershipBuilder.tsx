@@ -11,6 +11,9 @@ import {
   normalizeSelection,
   quote,
   selectionToQuery,
+  COUPLES_ADDON,
+  EXPERIENCE_ADDONS,
+  includedIn,
   type PricingCatalogue,
   type Promotion,
   type Selection,
@@ -62,7 +65,8 @@ export function MembershipBuilder({
   const showPrices = catalogue.published || catalogue.preview;
   const exclusives = catalogue.packages.filter((p) => p.category === "exclusive");
   const hasLove = sel.experiences.includes("relationships") && !sel.package;
-  const memberAddons = catalogue.addons.filter((a) => a.audience === "member" && (!a.requires_experience || sel.experiences.includes(a.requires_experience)));
+  // Directive 52: the whole Build Your Own catalog (all seven approved add-ons), with what the package already includes.
+  const memberAddons = catalogue.addons.filter((a) => a.audience === "member");
   const incentive = annualIncentiveLabel(q.pkg?.annual_months_charged ?? catalogue.annual_months_charged);
   const loveStatus: "single" | "couple" | null = sel.experiences.includes("relationships") ? (sel.couples ? "couple" : loveChosen ? "single" : null) : null;
   const ready = Boolean(q.pkg) && (!hasLove || loveStatus !== null);
@@ -292,20 +296,25 @@ export function MembershipBuilder({
             </legend>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {memberAddons.map((a) => {
-                const on = sel.addons.includes(a.slug);
+                const exp = EXPERIENCE_ADDONS[a.slug];
+                const included = includedIn(a, q.pkg);
+                const on = a.slug === COUPLES_ADDON ? sel.couples : exp ? sel.experiences.includes(exp) && !(exp === "relationships" && sel.couples) : sel.addons.includes(a.slug);
+                const soon = a.purchasable === false;
+                const change = () => setSel((s) => {
+                  if (a.slug === COUPLES_ADDON) return normalizeSelection(catalogue, { ...s, couples: !on, experiences: on ? s.experiences.filter((x) => x !== "relationships") : s.experiences });
+                  if (exp) return normalizeSelection(catalogue, { ...s, couples: exp === "relationships" ? false : s.couples, experiences: on ? s.experiences.filter((x) => x !== exp) : [...s.experiences, exp] });
+                  return normalizeSelection(catalogue, { ...s, addons: on ? s.addons.filter((x) => x !== a.slug) : [...s.addons, a.slug] });
+                });
                 return (
-                  <label key={a.slug} className={`cursor-pointer rounded-2xl border p-4 transition-colors ${on ? "border-champagne bg-champagne/10" : "border-line-strong hover:border-champagne/60"}`}>
-                    <input
-                      type="checkbox"
-                      checked={on}
-                      onChange={() => setSel((s) => normalizeSelection(catalogue, { ...s, addons: on ? s.addons.filter((x) => x !== a.slug) : [...s.addons, a.slug] }))}
-                      className="sr-only"
-                    />
+                  <label key={a.slug} className={`rounded-2xl border p-4 transition-colors ${included || soon ? "cursor-default border-line opacity-80" : "cursor-pointer"} ${on && !included ? "border-champagne bg-champagne/10" : !included && !soon ? "border-line-strong hover:border-champagne/60" : ""}`}>
+                    <input type="checkbox" checked={on || included} disabled={included || soon || Boolean(sel.package)} onChange={change} className="sr-only" />
                     <span className="flex items-baseline justify-between gap-3">
                       <span className="font-semibold">{a.name}</span>
-                      {showPrices && a.price_cents != null && <span className="shrink-0 text-sm text-muted">{money(a.price_cents)}{a.billing === "monthly" ? " / mo" : " once"}</span>}
+                      {included ? <span className="shrink-0 text-sm text-gold">Included</span>
+                        : showPrices && a.price_cents != null && <span className="shrink-0 text-sm text-muted">{money(a.price_cents)}{a.billing === "monthly" ? " / mo" : " once"}</span>}
                     </span>
                     <span className="mt-1 block text-sm text-muted">{a.description}</span>
+                    {soon && !included && <span className="mt-2 block text-xs text-faint">Available once its contents are confirmed. Included today with Executive Private and Elite Concierge{a.slug === "career-advancement" ? ", and with Professional and Dual Society" : ""}.</span>}
                   </label>
                 );
               })}

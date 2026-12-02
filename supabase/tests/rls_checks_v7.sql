@@ -3,7 +3,7 @@
 reset role;
 reset request.jwt.claim.sub;
 
-\echo 'v7-1) Original prices preserved (expect 2999,3999,5999,9999,24999 | 2900,5900,9900):'
+\echo 'v7-1) Prices: Professional 2999 (set by v3 above), Singles, Dual 6999 (directive 52), Executive, Elite (expect 2999,3999,6999,9999,24999 | 2900,5900,9900):'
 select string_agg(monthly_price_cents::text, ',' order by sort_order) from public.membership_packages
  where slug in ('professional-society','personal-society','dual-society','executive-private','elite-concierge');
 select string_agg(monthly_price_cents::text, ',' order by sort_order) from public.professional_packages

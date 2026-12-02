@@ -30,7 +30,7 @@ select (select count(*) from public.payments), (select count(*) from public.subs
 select public.can_preview_pricing();
 
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000007';
-\echo 'v8-7) Finance prepares a price change; it is logged with who, previous and new value (expect finance@example.com|finance|5999|6499):'
+\echo 'v8-7) Finance prepares a price change; it is logged with who, previous and new value (expect finance@example.com|finance|6999|6499):'
 update public.membership_packages set monthly_price_cents = 6499 where slug = 'dual-society';
 select actor_email, actor_roles, previous_values->>'monthly_price_cents', new_values->>'monthly_price_cents'
   from public.financial_audit_log where table_name = 'membership_packages' and record_key = 'dual-society' order by id desc limit 1;

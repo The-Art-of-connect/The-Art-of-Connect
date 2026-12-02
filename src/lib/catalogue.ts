@@ -18,7 +18,7 @@ const OFFLINE: PricingCatalogue = {
   currency: "usd",
   annual_months_charged: null,
   minimum_member_age: 21,
-  couples_upgrade: { name: "Couples upgrade", description: "Adds a second, secure login for your partner and your shared relationship space.", monthly_price_cents: null },
+  couples_upgrade: { name: "Couples Experience", description: "Your own Couples experience, linked to your partner by mutual consent. Your partner does not inherit your premium features, and each of you is billed separately.", monthly_price_cents: null },
   referral_reward: null,
   experiences: EXPERIENCE_ORDER.map((k) => ({
     experience: k, name: EXPERIENCES[k].name, subtitle: EXPERIENCES[k].subtitle, description: EXPERIENCES[k].summary,

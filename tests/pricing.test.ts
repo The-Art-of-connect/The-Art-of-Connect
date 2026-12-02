@@ -50,17 +50,18 @@ test("Dual Society: Business + Love is $59.99 and shows the saving versus separa
   assert.equal(q.bundleSavingsMonthly, 2999 + 3999 - 5999);
 });
 
-test("couples choose the Couples Membership, never the singles package", () => {
+test("directive 52: a couple adds the individual Couples Experience to their Free foundation, never a joint package", () => {
   const q = quote(cat(), sel(["relationships"], { couples: true }));
-  assert.equal(q.pkg?.slug, "couples-membership");
-  assert.equal(q.couplesMonthly, 0);
+  assert.equal(q.pkg?.slug, "free");
+  assert.equal(q.couplesMonthly, 2000);
+  assert.equal(q.monthlyTotal, 2000);
 });
 
-test("a couple on a bundle without a couples version adds the couples upgrade", () => {
+test("directive 52: a couple in business pays Professional plus the Couples Experience, not Dual Society plus Couples", () => {
   const q = quote(cat(), sel(["business", "relationships"], { couples: true }));
-  assert.equal(q.pkg?.slug, "dual-society");
+  assert.equal(q.pkg?.slug, "professional-society");
   assert.equal(q.couplesMonthly, 2000);
-  assert.equal(q.monthlyTotal, 5999 + 2000);
+  assert.equal(q.monthlyTotal, 2999 + 2000);
 });
 
 test("membership access v2: The Art of Becoming is free, so choosing it never changes the paid membership", () => {
@@ -119,7 +120,10 @@ test("selection is normalized: duplicates, unknown add-ons and couples-without-L
   const n = normalizeSelection(cat(), { experiences: ["relationships", "business", "business"] as never, interval: "month", couples: true, addons: ["concierge", "nope", "concierge"] });
   assert.deepEqual(n.experiences, ["business", "relationships"]);
   assert.deepEqual(n.addons, ["concierge"]);
-  assert.equal(normalizeSelection(cat(), sel(["business"], { couples: true })).couples, false);
+  // Directive 52: choosing the Couples Experience brings In Love (as a couple) with it.
+  const c = normalizeSelection(cat(), sel(["business"], { couples: true }));
+  assert.equal(c.couples, true);
+  assert.deepEqual(c.experiences, ["business", "relationships"]);
 });
 
 test("shareable links round-trip, including exclusive packages", () => {
@@ -165,4 +169,94 @@ test("Elite comparison copy uses the configured allowance and current launch sta
     legacy[3],
   ]);
   assert.equal(eliteCatalogueBenefits(legacy, null, true, true)[1], "Monthly Journey allowance, measured at actual AI cost");
+});
+
+// ── Directive 52: approved prices and the Build Your Own Membership catalog ──────────────────────────────────────────
+const addon = (slug: string, price: number, included_in: string[], purchasable = true) =>
+  ({ slug, name: slug, description: "", billing: "monthly" as const, audience: "member" as const, requires_experience: null, eligibility: null, price_cents: price, included_in, purchasable });
+const ALL4 = ["executive-private", "elite-concierge"];
+const d52 = (): PricingCatalogue => cat({
+  couples_upgrade: { name: "Couples Experience", description: "", monthly_price_cents: 1999 },
+  packages: [
+    pkg({ slug: "professional-society", category: "single", experiences: ["business"], monthly_price_cents: 4999 }),
+    pkg({ slug: "personal-society", category: "single", experiences: ["relationships"], love_track: "single", monthly_price_cents: 3999 }),
+    pkg({ slug: "dual-society", category: "bundle", experiences: ["business", "relationships"], monthly_price_cents: 6999 }),
+    pkg({ slug: "executive-private", category: "exclusive", experiences: ["business", "counseling", "relationships"], monthly_price_cents: 9999 }),
+    pkg({ slug: "elite-concierge", category: "exclusive", experiences: ["business", "counseling", "relationships"], monthly_price_cents: 24999, all_access: true }),
+  ],
+  addons: [
+    addon("couples-experience", 1999, ["elite-concierge"]),
+    addon("singles-experience", 3999, ["personal-society", "dual-society", ...ALL4]),
+    addon("professional-experience", 4999, ["professional-society", "dual-society", ...ALL4]),
+    addon("connect-360", 2999, ALL4, false),
+    addon("my-intelligence-office", 2499, ALL4, false),
+    addon("capital-funding", 1999, ALL4, false),
+    addon("career-advancement", 1499, ["professional-society", "dual-society", ...ALL4], false),
+  ],
+});
+
+test("directive 52: approved monthly and annual prices (annual = 10 months)", () => {
+  const year = (s: Parameters<typeof quote>[1]) => quote(d52(), { ...s, interval: "year" }).annualTotal;
+  assert.equal(quote(d52(), sel(["relationships"])).monthlyTotal, 3999);
+  assert.equal(year(sel(["relationships"])), 39990);
+  assert.equal(quote(d52(), sel(["business"])).monthlyTotal, 4999);
+  assert.equal(year(sel(["business"])), 49990);
+  assert.equal(quote(d52(), sel(["business", "relationships"])).monthlyTotal, 6999);
+  assert.equal(year(sel(["business", "relationships"])), 69990);
+  assert.equal(quote(d52(), sel([], { package: "executive-private" })).monthlyTotal, 9999);
+  assert.equal(year(sel([], { package: "executive-private" })), 99990);
+  assert.equal(quote(d52(), sel([], { package: "elite-concierge" })).monthlyTotal, 24999);
+  assert.equal(year(sel([], { package: "elite-concierge" })), 249990);
+});
+
+test("directive 52: one Couples Experience at $19.99 whichever way it is chosen; included in Elite", () => {
+  const fromCatalog = quote(d52(), sel([], { addons: ["couples-experience"] }));
+  const fromToggle = quote(d52(), sel(["relationships"], { couples: true }));
+  assert.equal(fromCatalog.monthlyTotal, 1999);
+  assert.equal(fromToggle.monthlyTotal, 1999);
+  assert.equal(fromCatalog.addonsMonthly, 0, "never billed again as a separate add-on line");
+  assert.equal(quote(d52(), sel([], { package: "executive-private", couples: true })).monthlyTotal, 9999 + 1999);
+  assert.equal(quote(d52(), sel([], { package: "elite-concierge", addons: ["couples-experience"] })).monthlyTotal, 24999);
+});
+
+test("directive 52: Singles and Professional add-ons resolve to the lowest genuine package, never double billed", () => {
+  const both = quote(d52(), sel(["business"], { addons: ["singles-experience"] }));
+  assert.equal(both.pkg?.slug, "dual-society");
+  assert.equal(both.monthlyTotal, 6999);
+  const again = quote(d52(), sel(["business"], { addons: ["professional-experience"] }));
+  assert.equal(again.pkg?.slug, "professional-society");
+  assert.equal(again.monthlyTotal, 4999, "Professional already includes the Professional Experience");
+});
+
+test("directive 52: add-ons awaiting the founder's confirmation are listed but never charged", () => {
+  for (const slug of ["connect-360", "my-intelligence-office", "capital-funding", "career-advancement"]) {
+    const n = normalizeSelection(d52(), sel(["business"], { addons: [slug] }));
+    assert.deepEqual(n.addons, [], slug);
+    assert.equal(quote(d52(), sel(["business"], { addons: [slug] })).monthlyTotal, 4999, slug);
+  }
+});
+
+test("directive 52: an included add-on is never charged, even if a request asks for it", () => {
+  const open = d52();
+  open.addons = open.addons.map((a) => ({ ...a, purchasable: true }));
+  assert.equal(quote(open, sel([], { package: "executive-private", addons: ["connect-360", "capital-funding"] })).monthlyTotal, 9999);
+  assert.equal(quote(open, sel(["business"], { addons: ["career-advancement"] })).monthlyTotal, 4999);
+  assert.equal(quote(open, sel(["relationships"], { addons: ["connect-360"] })).monthlyTotal, 3999 + 2999);
+});
+
+test("directive 52: Elite is never charged for any included service, even if every add-on were for sale", () => {
+  const open = d52();
+  open.addons = open.addons.map((a) => ({ ...a, purchasable: true }));
+  const q = quote(open, sel([], { package: "elite-concierge", couples: true, addons: open.addons.map((a) => a.slug) }));
+  assert.equal(q.monthlyTotal, 24999);
+  assert.equal(q.addonsMonthly, 0);
+  assert.equal(q.couplesMonthly, 0);
+});
+
+test("directive 52: an independently purchased Couples Experience needs no membership upgrade", () => {
+  const n = normalizeSelection(d52(), sel([], { addons: ["couples-experience"] }));
+  assert.deepEqual(n.experiences, ["relationships"], "In Love (as a couple) is granted with the add-on");
+  const q = quote(d52(), n);
+  assert.equal(q.pkg?.slug, "free");
+  assert.equal(q.dueToday, 1999);
 });

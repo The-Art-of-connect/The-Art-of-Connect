@@ -91,7 +91,7 @@ export const EXPLORE = {
   social: { title: "Social conversations and events", body: "The Connection Feed, member-shared events and The Connect Calendar.", href: "/membership#build", membership: "Any paid membership" },
   travel: { title: "Travel communities", body: "Circles for travel, adventure and shared trips, with privacy-first event planning.", href: "/membership#build", membership: "Any paid membership" },
   singles: { title: "Singles experiences", body: "Intentional, values-based introductions for singles 30 and older in The Personal Society.", href: "/love", membership: "The Personal Society" },
-  couples: { title: "Couples communities", body: "Couples circles, shared tools and experiences for growing together.", href: "/love", membership: "Couples Membership" },
+  couples: { title: "Couples communities", body: "Couples circles, shared tools and experiences for growing together.", href: "/love", membership: "Couples Experience" },
   growth: { title: "Personal growth circles", body: "Members focused on growth, wellness and conscious living.", href: "/membership#build", membership: "Any paid membership" },
   wellness: { title: "Wellness communities", body: "Circles and events centered on wellbeing and balance.", href: "/membership#build", membership: "Any paid membership" },
   elite: { title: "Elite qualification", body: "Elite Concierge is by application, qualification and verification. Learn how the pathways work.", href: "/elite", membership: "Elite Concierge (qualification required)" },

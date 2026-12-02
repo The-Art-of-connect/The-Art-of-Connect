@@ -96,7 +96,6 @@ export async function loadSettings(db: Db) {
   };
 }
 
-/** The paying membership behind this member, and whose allowance they draw from (a couple shares the subscriber's). */
 /** Personalized concierge guidance for Elite Concierge members. Verification and finances are never mentioned. */
 const ELITE_CONCIERGE_GUIDANCE = `# This member belongs to Elite Concierge
 - Offer concierge-level care: anticipate needs, be discreet, personal and proactive, and keep a refined, unhurried tone.
@@ -104,21 +103,11 @@ const ELITE_CONCIERGE_GUIDANCE = `# This member belongs to Elite Concierge
 - They may also take part in any general community; never imply Elite members should keep to Elite spaces.
 - Never mention their income, wealth, verification documents or how they were admitted, and never treat accomplishment as a measure of worth.`;
 
+/** Journey uses the signed-in member's own subscription and allowance. */
 export async function membershipFor(db: Db, userId: string) {
-  const pick = "user_id, kind, status, tier_slug, experiences, amount_cents, couples_upgrade, current_period_end, billing_interval";
-  const { data: own } = await db.from("subscriptions").select(pick).eq("user_id", userId).eq("kind", "member").order("created_at", { ascending: false }).limit(1).maybeSingle();
-  let sub = own;
-  if (!sub) {
-    const { data: mine } = await db.schema("relationships").from("couple_members").select("couple_id").eq("user_id", userId).maybeSingle();
-    if (mine) {
-      const { data: others } = await db.schema("relationships").from("couple_members").select("user_id").eq("couple_id", mine.couple_id).neq("user_id", userId);
-      const ids = (others ?? []).map((o) => o.user_id as string);
-      if (ids.length) {
-        const { data: partnerSub } = await db.from("subscriptions").select(pick).in("user_id", ids).eq("kind", "member").eq("couples_upgrade", true).order("created_at", { ascending: false }).limit(1).maybeSingle();
-        sub = partnerSub;
-      }
-    }
-  }
+  const { data: sub } = await db.from("subscriptions")
+    .select("kind, status, tier_slug, experiences, amount_cents, current_period_end, billing_interval")
+    .eq("user_id", userId).eq("kind", "member").order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (!sub) return null;
   const periodEnd = sub.current_period_end ? new Date(sub.current_period_end) : null;
   const periodStart = periodEnd ? new Date(periodEnd) : null;
@@ -128,11 +117,10 @@ export async function membershipFor(db: Db, userId: string) {
   const start = sub.billing_interval === "year" || !periodStart ? monthStart : periodStart;
   const base: PaidMembership = {
     kind: sub.kind, status: sub.status, packageSlug: sub.tier_slug, experiences: sub.experiences ?? [], amountCents: sub.amount_cents,
-    couples: Boolean(sub.couples_upgrade) || sub.tier_slug === "couples-membership",
   };
   // The owner-listed fictional QA account: only its $0 price is treated as paid; the selected tier still governs everything.
-  const membership = withQaException(base, !base.amountCents || base.amountCents <= 0 ? await isQaAccount(sub.user_id as string) : false);
-  return { membership, holderId: sub.user_id as string, periodStart: start, periodEnd: periodEnd ?? new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 1)) };
+  const membership = withQaException(base, !base.amountCents || base.amountCents <= 0 ? await isQaAccount(userId) : false);
+  return { membership, holderId: userId, periodStart: start, periodEnd: periodEnd ?? new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 1)) };
 }
 
 /**
@@ -257,8 +245,8 @@ export async function sendJourneyMessage(input: {
     packageSlug = m.membership.packageSlug;
     periodStart = m.periodStart;
     periodEnd = m.periodEnd;
-    // Directive 44: a couple's allowance never falls below Couples Membership's when they level up.
-    const { data: t } = (await db.rpc("journey_effective_tier", { p_slug: packageSlug ?? "", p_couples: Boolean(m.membership.couples) }).maybeSingle()) as { data: Record<string, any> | null }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    // Directive 52: the individual base plan determines the allowance.
+    const { data: t } = (await db.rpc("journey_effective_tier", { p_slug: packageSlug ?? "", p_couples: false }).maybeSingle()) as { data: Record<string, any> | null }; // eslint-disable-line @typescript-eslint/no-explicit-any
     tier = t ? {
       packageSlug: t.package_slug, monthlyMessages: t.monthly_messages, dailyMessages: t.daily_messages,
       memberMonthlyLimitCents: t.member_monthly_limit_cents === null ? null : Number(t.member_monthly_limit_cents),
@@ -378,7 +366,7 @@ export async function sendJourneyMessage(input: {
   if (!d.allowed) {
     // Allowance used: if the member turned on Auto-Reload, try it (company safeguards apply; access arrives after payment).
     if (d.reason === "Allowance used" && !input.ownerTest) {
-      const r = await maybeAutoReload(viewer.id, holderId);
+      const r = await maybeAutoReload(viewer.id);
       if (r === "started") return refuse(402, "Your Auto-Reload is being processed. Your new messages will be ready in a moment — nothing else is charged.", view);
     }
     return refuse(429, d.memberMessage, view);
@@ -492,7 +480,7 @@ export async function getJourneyStatus(): Promise<{
     return { ...none, enabled };
   }
   const [{ data: t }, { data: u }] = await Promise.all([
-    db.rpc("journey_effective_tier", { p_slug: m.membership.packageSlug ?? "", p_couples: Boolean(m.membership.couples) }).maybeSingle<{ monthly_messages: number | null; unlimited_messages: boolean; member_monthly_limit_cents: number | null; person_monthly_limit_cents: number | null }>(),
+    db.rpc("journey_effective_tier", { p_slug: m.membership.packageSlug ?? "", p_couples: false }).maybeSingle<{ monthly_messages: number | null; unlimited_messages: boolean; member_monthly_limit_cents: number | null; person_monthly_limit_cents: number | null }>(),
     db.rpc("journey_holder_usage", { p_holder: m.holderId, p_period_start: m.periodStart.toISOString() }),
   ]);
   const usage = u as Record<string, number | string> | null;

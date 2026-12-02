@@ -1,0 +1,317 @@
+{
+ "taken_at": "2026-12-02T21:42:54.466539+00:00",
+ "pricing_config": [
+  {
+   "id": true,
+   "currency": "usd",
+   "updated_at": "2026-11-25T05:19:29.342502+00:00",
+   "updated_by": null,
+   "is_published": false,
+   "published_at": null,
+   "couples_upgrade_name": "Couples upgrade",
+   "annual_months_charged": 10,
+   "couples_upgrade_description": "Adds a second, secure login for your partner and your shared relationship space.",
+   "referral_reward_description": null,
+   "couples_upgrade_monthly_cents": null
+  }
+ ],
+ "dev_tracker_d52": [],
+ "membership_addons": [],
+ "membership_packages": [
+  {
+   "name": "The Professional Society",
+   "slug": "professional-society",
+   "tagline": "In Business",
+   "benefits": [
+    "Business compatibility introductions",
+    "Professional networking",
+    "Mentorship & strategic partnerships",
+    "One account on all your devices"
+   ],
+   "category": "single",
+   "highlight": null,
+   "is_active": true,
+   "all_access": false,
+   "love_track": null,
+   "sort_order": 10,
+   "updated_at": "2026-11-25T15:27:32.838403+00:00",
+   "description": "Professional connection for accomplished adults: business compatibility, networking, mentorship and strategic partnerships.",
+   "experiences": [
+    "business"
+   ],
+   "annual_price_cents": null,
+   "monthly_price_cents": 2999,
+   "onboarding_fee_cents": null,
+   "annual_months_charged": null
+  },
+  {
+   "name": "The Personal Society",
+   "slug": "personal-society",
+   "tagline": "In Love \u00b7 Singles",
+   "benefits": [
+    "Compatibility & readiness assessments",
+    "Intentional matchmaking",
+    "Meaningful introductions",
+    "One account on all your devices"
+   ],
+   "category": "single",
+   "highlight": null,
+   "is_active": true,
+   "all_access": false,
+   "love_track": "single",
+   "sort_order": 20,
+   "updated_at": "2026-11-25T15:27:32.838403+00:00",
+   "description": "Intentional matchmaking for single adults 30+ who are ready for a meaningful relationship.",
+   "experiences": [
+    "relationships"
+   ],
+   "annual_price_cents": null,
+   "monthly_price_cents": 3999,
+   "onboarding_fee_cents": null,
+   "annual_months_charged": null
+  },
+  {
+   "name": "The Art of Becoming",
+   "slug": "art-of-becoming",
+   "tagline": "In Life",
+   "benefits": [
+    "Guided self-discovery",
+    "Emotional intelligence assessments",
+    "Private journal",
+    "Access to counselors & coaches"
+   ],
+   "category": "single",
+   "highlight": null,
+   "is_active": false,
+   "all_access": false,
+   "love_track": null,
+   "sort_order": 30,
+   "updated_at": "2026-11-26T19:37:09.842005+00:00",
+   "description": "Self-discovery and personal growth: guided reflection, emotional intelligence and access to qualified counselors and coaches.",
+   "experiences": [
+    "counseling"
+   ],
+   "annual_price_cents": null,
+   "monthly_price_cents": 2499,
+   "onboarding_fee_cents": null,
+   "annual_months_charged": null
+  },
+  {
+   "name": "Couples Membership",
+   "slug": "couples-membership",
+   "tagline": "In Love \u00b7 Couples",
+   "benefits": [
+    "Two secure logins \u2014 one for each partner",
+    "Shared relationship space",
+    "Guided conversations & tools",
+    "Each partner keeps a private journal"
+   ],
+   "category": "single",
+   "highlight": null,
+   "is_active": true,
+   "all_access": false,
+   "love_track": "couple",
+   "sort_order": 40,
+   "updated_at": "2026-11-25T05:19:29.342502+00:00",
+   "description": "Relationship development for couples: shared tools, guided conversations and two secure, private logins.",
+   "experiences": [
+    "relationships"
+   ],
+   "annual_price_cents": null,
+   "monthly_price_cents": 5999,
+   "onboarding_fee_cents": null,
+   "annual_months_charged": null
+  },
+  {
+   "name": "Dual Society",
+   "slug": "dual-society",
+   "tagline": "In Business + In Love",
+   "benefits": [
+    "In Business and In Love",
+    "Bundled savings",
+    "One account, one subscription",
+    "One account on all your devices"
+   ],
+   "category": "bundle",
+   "highlight": null,
+   "is_active": true,
+   "all_access": false,
+   "love_track": null,
+   "sort_order": 50,
+   "updated_at": "2026-11-25T05:19:29.342502+00:00",
+   "description": "Professional and romantic connection together, at a bundled rate.",
+   "experiences": [
+    "business",
+    "relationships"
+   ],
+   "annual_price_cents": null,
+   "monthly_price_cents": 5999,
+   "onboarding_fee_cents": null,
+   "annual_months_charged": null
+  },
+  {
+   "name": "Business + Life",
+   "slug": "business-life",
+   "tagline": "In Business + In Life",
+   "benefits": [
+    "In Business and In Life",
+    "Bundled savings",
+    "One account, one subscription"
+   ],
+   "category": "bundle",
+   "highlight": null,
+   "is_active": false,
+   "all_access": false,
+   "love_track": null,
+   "sort_order": 60,
+   "updated_at": "2026-11-26T19:37:09.842005+00:00",
+   "description": "Professional connection and personal growth together, at a bundled rate.",
+   "experiences": [
+    "business",
+    "counseling"
+   ],
+   "annual_price_cents": null,
+   "monthly_price_cents": 4499,
+   "onboarding_fee_cents": null,
+   "annual_months_charged": null
+  },
+  {
+   "name": "Life + Love",
+   "slug": "life-love",
+   "tagline": "In Life + In Love",
+   "benefits": [
+    "In Life and In Love",
+    "Bundled savings",
+    "One account, one subscription"
+   ],
+   "category": "bundle",
+   "highlight": null,
+   "is_active": false,
+   "all_access": false,
+   "love_track": null,
+   "sort_order": 70,
+   "updated_at": "2026-11-26T19:37:09.842005+00:00",
+   "description": "Personal growth and intentional love together, at a bundled rate.",
+   "experiences": [
+    "counseling",
+    "relationships"
+   ],
+   "annual_price_cents": null,
+   "monthly_price_cents": 5499,
+   "onboarding_fee_cents": null,
+   "annual_months_charged": null
+  },
+  {
+   "name": "Complete Society",
+   "slug": "complete-society",
+   "tagline": "All three experiences",
+   "benefits": [
+    "In Business, In Life and In Love",
+    "Our best bundled rate",
+    "One account on all your devices"
+   ],
+   "category": "bundle",
+   "highlight": null,
+   "is_active": false,
+   "all_access": false,
+   "love_track": null,
+   "sort_order": 80,
+   "updated_at": "2026-11-26T19:37:09.842005+00:00",
+   "description": "In Business, In Life and In Love \u2014 the complete Art of Connect experience.",
+   "experiences": [
+    "business",
+    "counseling",
+    "relationships"
+   ],
+   "annual_price_cents": null,
+   "monthly_price_cents": 7999,
+   "onboarding_fee_cents": null,
+   "annual_months_charged": null
+  },
+  {
+   "name": "Executive Private",
+   "slug": "executive-private",
+   "tagline": "Premium membership",
+   "benefits": [
+    "All three experiences",
+    "Enhanced privacy options",
+    "Advanced compatibility tools",
+    "Priority support"
+   ],
+   "category": "exclusive",
+   "highlight": null,
+   "is_active": true,
+   "all_access": false,
+   "love_track": null,
+   "sort_order": 90,
+   "updated_at": "2026-11-25T05:19:29.342502+00:00",
+   "description": "All three experiences with enhanced privacy, advanced compatibility tools and priority support.",
+   "experiences": [
+    "business",
+    "counseling",
+    "relationships"
+   ],
+   "annual_price_cents": null,
+   "monthly_price_cents": 9999,
+   "onboarding_fee_cents": null,
+   "annual_months_charged": null
+  },
+  {
+   "name": "Elite Concierge",
+   "slug": "elite-concierge",
+   "tagline": "Distinction. Intention. Influence.",
+   "benefits": [
+    "All Singles, Couples and Business services",
+    "All educational courses and relationship assessments",
+    "Unlimited compatibility assessments and matching",
+    "Access to all eligible circles and exclusive Elite communities",
+    "Networking and business connections",
+    "Personal growth and self-discovery resources",
+    "All relationship and communication tools",
+    "Unlimited Journey AI text-based conversations (fair use applies)",
+    "300 Journey live voice minutes a month; additional minutes available at our cost",
+    "Journey Private Sessions included",
+    "Access to new platform features as they are released"
+   ],
+   "category": "exclusive",
+   "highlight": "Apply \u00b7 Qualification Required",
+   "is_active": true,
+   "all_access": true,
+   "love_track": null,
+   "sort_order": 100,
+   "updated_at": "2026-11-26T18:07:20.573813+00:00",
+   "description": "Elite Membership \u2014 All Access.",
+   "experiences": [
+    "business",
+    "counseling",
+    "relationships"
+   ],
+   "annual_price_cents": null,
+   "monthly_price_cents": 24999,
+   "onboarding_fee_cents": null,
+   "annual_months_charged": null
+  }
+ ],
+ "fn_get_public_pricing": "CREATE OR REPLACE FUNCTION public.get_public_pricing(preview boolean DEFAULT false)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\ndeclare\n  cfg public.pricing_config;\n  show_prices boolean;\nbegin\n  select * into cfg from public.pricing_config limit 1;\n  show_prices := cfg.is_published or (preview and public.can_preview_pricing());\n  return jsonb_build_object(\n    'published', cfg.is_published,\n    'preview', show_prices and not cfg.is_published,\n    'currency', cfg.currency,\n    'annual_months_charged', case when show_prices then cfg.annual_months_charged end,\n    'minimum_member_age', public.setting_int('minimum_member_age', 40),\n    'couples_upgrade', jsonb_build_object(\n      'name', cfg.couples_upgrade_name,\n      'description', cfg.couples_upgrade_description,\n      'monthly_price_cents', case when show_prices then cfg.couples_upgrade_monthly_cents end),\n    'referral_reward', cfg.referral_reward_description,\n    'experiences', coalesce((select jsonb_agg(jsonb_build_object(\n        'experience', e.experience, 'name', e.name, 'subtitle', e.subtitle, 'description', e.description, 'benefits', e.benefits)\n        order by e.sort_order) from public.experience_offerings e where e.is_active), '[]'::jsonb),\n    'packages', coalesce((select jsonb_agg(jsonb_build_object(\n        'slug', p.slug, 'name', p.name, 'tagline', p.tagline, 'description', p.description, 'category', p.category,\n        'experiences', p.experiences, 'love_track', p.love_track, 'benefits', p.benefits, 'highlight', p.highlight, 'all_access', p.all_access,\n        'monthly_price_cents', case when show_prices then p.monthly_price_cents end,\n        'annual_price_cents', case when show_prices then p.annual_price_cents end,\n        'annual_months_charged', case when show_prices then p.annual_months_charged end,\n        'onboarding_fee_cents', case when show_prices then p.onboarding_fee_cents end)\n        order by p.sort_order) from public.membership_packages p where p.is_active), '[]'::jsonb),\n    'addons', coalesce((select jsonb_agg(jsonb_build_object(\n        'slug', a.slug, 'name', a.name, 'description', a.description, 'billing', a.billing, 'audience', a.audience,\n        'requires_experience', a.requires_experience, 'eligibility', a.eligibility,\n        'price_cents', case when show_prices then a.price_cents end)\n        order by a.sort_order) from public.membership_addons a where a.is_active), '[]'::jsonb),\n    'professional_packages', coalesce((select jsonb_agg(jsonb_build_object(\n        'slug', p.slug, 'name', p.name, 'description', p.description, 'eligible_types', p.eligible_types,\n        'benefits', p.benefits, 'eligibility', p.eligibility,\n        'monthly_price_cents', case when show_prices then p.monthly_price_cents end,\n        'onboarding_fee_cents', case when show_prices then p.onboarding_fee_cents end)\n        order by p.sort_order) from public.professional_packages p where p.is_active), '[]'::jsonb)\n  );\nend;\n$function$\n",
+ "subscriptions_summary": [
+  {
+   "n": 7,
+   "tier": "personal-society",
+   "status": "active"
+  },
+  {
+   "n": 2,
+   "tier": "elite-concierge",
+   "status": "active"
+  },
+  {
+   "n": 1,
+   "tier": "executive-private",
+   "status": "active"
+  }
+ ],
+ "existing_new_functions": null,
+ "migration_already_recorded": 0,
+ "fn_accept_partner_invitation": "CREATE OR REPLACE FUNCTION relationships.accept_partner_invitation(token text)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'relationships', 'extensions'\nAS $function$\ndeclare inv relationships.partner_invitations;\ndeclare me citext;\nbegin\n  select email into me from public.profiles where id = auth.uid();\n  select * into inv from relationships.partner_invitations\n    where token_hash = encode(digest(token, 'sha256'), 'hex') and status = 'pending'\n    for update;\n  if inv.id is null or inv.expires_at < now() then\n    raise exception 'This invitation is not valid';\n  end if;\n  if me is null or me <> inv.invitee_email then\n    raise exception 'This invitation was sent to a different email address';\n  end if;\n  insert into relationships.couple_members (couple_id, user_id) values (inv.couple_id, auth.uid());\n  update relationships.partner_invitations set status = 'accepted' where id = inv.id;\n  update relationships.profiles set track = 'couple', is_visible = false where user_id in (auth.uid(), inv.inviter_id);\n\n  -- If the inviter's membership includes the couples upgrade, the partner\n  -- receives In Love access through it (no second subscription needed).\n  if exists (select 1 from public.subscriptions s\n             where s.user_id = inv.inviter_id and s.couples_upgrade\n               and s.status in ('active', 'trialing', 'past_due')) then\n    insert into public.experience_access (user_id, experience, status, source)\n    values (auth.uid(), 'relationships', 'active', 'couples_upgrade')\n    on conflict (user_id, experience) do update set status = 'active', source = 'couples_upgrade';\n  end if;\n  return inv.couple_id;\nend;\n$function$\n",
+ "experience_access_couples_upgrade": []
+}
