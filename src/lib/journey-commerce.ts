@@ -28,24 +28,24 @@ async function paymentsAllowed(staff: boolean) {
 
 /**
  * All-inclusive memberships (Elite Concierge): everything is included except additional Journey voice minutes,
- * which are sold at cost. Checked against the membership that funds this member's Journey (own or partner's).
+ * which are sold at cost. Check only the signed-in member's own membership.
  */
-export async function hasAllAccess(userId: string, holderId?: string) {
+export async function hasAllAccess(userId: string) {
   const db = createAdminClient();
   if (!db) return false;
-  const { data: subs } = await db.from("subscriptions").select("tier_slug").in("user_id", [...new Set([userId, holderId ?? userId])]).in("status", ["active", "trialing", "past_due"]);
+  const { data: subs } = await db.from("subscriptions").select("tier_slug").eq("user_id", userId).in("status", ["active", "trialing", "past_due"]);
   const slugs = (subs ?? []).map((x) => x.tier_slug).filter(Boolean);
   if (!slugs.length) return false;
   const { data: pk } = await db.from("membership_packages").select("slug").in("slug", slugs).eq("all_access", true).limit(1);
   return Boolean(pk?.length);
 }
 
-export async function startPurchase(input: { userId: string; holderId: string; email: string; kind: Kind; slug: string; staff: boolean }): Promise<CommerceResult> {
+export async function startPurchase(input: { userId: string; email: string; kind: Kind; slug: string; staff: boolean }): Promise<CommerceResult> {
   const db = createAdminClient();
   if (!db) return { ok: false, message: "Purchases open soon." };
   const { data: s } = await db.from("journey_settings").select("message_packages_published, sessions_published").maybeSingle();
   let name = "", quantity = 0, price: number | null = null;
-  const allAccess = await hasAllAccess(input.userId, input.holderId);
+  const allAccess = await hasAllAccess(input.userId);
   if (input.kind === "session") {
     if (!s?.sessions_published && !input.staff) return { ok: false, message: "Private Sessions open soon." };
     const { data: p } = await db.from("journey_session_products").select("name, minutes, price_cents, is_active").eq("slug", input.slug).maybeSingle();
@@ -53,7 +53,7 @@ export async function startPurchase(input: { userId: string; holderId: string; e
     name = `Journey ${p.name} (${p.minutes} minutes)`; quantity = 1; price = p.price_cents;
     // Elite: Private Sessions are included. Grant immediately, with no checkout and no charge.
     if (allAccess) {
-      const { data: purchase } = await db.from("journey_purchases").insert({ user_id: input.userId, holder_id: input.holderId, kind: "session", package_slug: input.slug, quantity: 1, amount_cents: 0 }).select("id").single();
+      const { data: purchase } = await db.from("journey_purchases").insert({ user_id: input.userId, holder_id: input.userId, kind: "session", package_slug: input.slug, quantity: 1, amount_cents: 0 }).select("id").single();
       if (!purchase) return { ok: false, message: "That session couldn't start. Please try again." };
       await db.rpc("journey_grant_purchase", { p_purchase: purchase.id, p_payment_intent: null });
       return { ok: true, message: "Included with your Elite Concierge membership. Your session is ready below." };
@@ -75,7 +75,7 @@ export async function startPurchase(input: { userId: string; holderId: string; e
   if (!pay.stripe) return { ok: false, message: pay.reason };
 
   const { data: purchase, error } = await db.from("journey_purchases").insert({
-    user_id: input.userId, holder_id: input.holderId, kind: input.kind, package_slug: input.slug, quantity, amount_cents: price,
+    user_id: input.userId, holder_id: input.userId, kind: input.kind, package_slug: input.slug, quantity, amount_cents: price,
   }).select("id").single();
   if (error || !purchase) return { ok: false, message: "That purchase couldn't start. Nothing was charged." };
 
@@ -121,7 +121,7 @@ export async function startAutoReloadSetup(input: { userId: string; email: strin
  * the package they chose — only if they turned Auto-Reload on and every
  * company safeguard allows it. Access arrives only after Stripe confirms.
  */
-export async function maybeAutoReload(userId: string, holderId: string): Promise<"started" | string> {
+export async function maybeAutoReload(userId: string): Promise<"started" | string> {
   const db = createAdminClient();
   if (!db) return "unavailable";
   const { data: a } = await db.from("journey_auto_reload").select("package_slug, stripe_customer_id, stripe_payment_method_id").eq("user_id", userId).maybeSingle();
@@ -133,7 +133,7 @@ export async function maybeAutoReload(userId: string, holderId: string): Promise
   const { stripe } = await getStripe();
   if (!stripe || !a.stripe_customer_id || !a.stripe_payment_method_id) return "payments_off";
   const { data: purchase } = await db.from("journey_purchases").insert({
-    user_id: userId, holder_id: holderId, kind: "messages", package_slug: a.package_slug, quantity: p.messages, amount_cents: p.price_cents, auto_reload: true,
+    user_id: userId, holder_id: userId, kind: "messages", package_slug: a.package_slug, quantity: p.messages, amount_cents: p.price_cents, auto_reload: true,
   }).select("id").single();
   if (!purchase) return "error";
   try {

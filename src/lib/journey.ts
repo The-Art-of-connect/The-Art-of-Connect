@@ -116,8 +116,6 @@ export type PaidMembership = {
   experiences: readonly string[];
   /** Amount actually billed for the membership; a zero-price membership is not paid. */
   amountCents: number | null;
-  /** The couples experience (Couples Membership or the Couples upgrade): allowances never fall below Couples Membership's. */
-  couples?: boolean;
 };
 
 export function journeyAccessFor(
@@ -125,7 +123,7 @@ export function journeyAccessFor(
   opts: { enhancedPackages?: readonly string[]; entitledStatuses?: readonly string[] } = {},
 ): JourneyAccess {
   if (!membership) return "none";
-  if (membership.kind !== "member") return "none";
+  if (membership.kind !== "member" || membership.packageSlug === "free") return "none";
   if (!(opts.entitledStatuses ?? DEFAULT_ENTITLED_STATUSES).includes(membership.status)) return "none";
   if (!membership.amountCents || membership.amountCents <= 0) return "none";
   if (!membership.experiences.length) return "none";

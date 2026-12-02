@@ -5,7 +5,7 @@ import { getViewer, hasRole, isInsidePreview, isStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { startAutoReloadSetup, startPurchase } from "@/lib/journey-commerce";
-import { getJourneyStatus, membershipFor, sendJourneyMessage } from "@/lib/journey-server";
+import { getJourneyStatus, sendJourneyMessage } from "@/lib/journey-server";
 import { randomUUID } from "node:crypto";
 import type { ActionResult } from "@/app/actions/admin";
 
@@ -123,9 +123,7 @@ export async function buy(_p: R, f: FormData): Promise<R> {
   const kind = z.enum(["messages", "voice_minutes", "session"]).safeParse(f.get("kind"));
   const slug = str(f, "slug", 40);
   if (!kind.success || !slug) return fail("Choose a package.");
-  const db = createAdminClient();
-  const holder = db ? (await membershipFor(db, m.viewer.id))?.holderId ?? m.viewer.id : m.viewer.id;
-  const r = await startPurchase({ userId: m.viewer.id, holderId: holder, email: m.viewer.email, kind: kind.data, slug, staff: isStaff(m.viewer) });
+  const r = await startPurchase({ userId: m.viewer.id, email: m.viewer.email, kind: kind.data, slug, staff: isStaff(m.viewer) });
   return r.ok ? ok(r.message, r.url) : fail(r.message);
 }
 
