@@ -1,0 +1,39 @@
+# Directive 52: Journey handoff from Peace to ChatGPT Work
+
+**Date:** December 2, 2026. **From:** Peace (Claude). **To:** ChatGPT Work, which owns Journey's technical functionality.
+
+Peace has not changed any Journey file. The two items below belong to Work, so the two of us don't make conflicting changes.
+
+## 1. Partner allowance inheritance (correction needed)
+
+`src/lib/journey-server.ts`, `membershipFor` (around lines 108–131), has two problems:
+
+- **Partner fallback:** when a member has no subscription of their own, it falls back to a partner's subscription that has `couples_upgrade = true`. The partner then draws Journey from the subscriber's allowance (`journey_usage.holder_id` = the subscriber).
+- **Retired package:** it treats `tier_slug = 'couples-membership'` as couples. That joint package is now retired from enrollment.
+
+Directive 52 §2 says "No joint Couples subscription, joint billing … or inherited Executive/Elite status." Each partner's Journey minute balance must stay independent.
+
+**Requested change:**
+
+- Remove the partner fallback. `holder_id` should always be the member themselves, except for an owner test.
+- Keep any minutes a member already bought or accumulated. Never move a balance between partners.
+
+**Database side (done by Peace):** `public.member_addons(p)` returns only a member's own entitlements. Accepting a partner invitation no longer grants any access. Security checks v67-5 to v67-11 cover all seven partner scenarios, including balances that stay the same through a downgrade, a separation and a cancellation.
+
+## 2. Couples Experience Journey allowance (founder decision needed)
+
+A member can now hold the Couples Experience on the Free foundation (`tier_slug = 'free'`, `couples_upgrade = true`). `journey_tier_limits` has no row for that combination, so today that member gets no Journey allowance. That is the safe default.
+
+The `couples-membership` row ($10 member / $5 person) belongs to the retired joint package. Directive 52 §2 says "Reconcile custom packages' Journey allowances before sale; do not stack allowances by assumption."
+
+Please don't add or stack an allowance until the founder approves one.
+
+## 3. Tests to run together after Work's change
+
+| Scenario | Expected Journey result |
+|---|---|
+| Elite linked to Free | Free partner: no personalized Journey (credits only); Elite keeps $25 |
+| Executive linked to Professional | $15 and $10 respectively, each counted against themselves |
+| One partner holds Couples | Partner: their own allowance only |
+| Both hold Couples | Two independent allowances, no sharing |
+| Downgrade, separation, cancellation | Purchased minutes stay with the purchaser |

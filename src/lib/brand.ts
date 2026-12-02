@@ -98,6 +98,11 @@ export const BRAND_TERMS = [
   { key: "executive-private", name: "Executive Private", kind: "membership", aliases: ["executive"] },
   { key: "executive-member", name: "Executive Member", kind: "membership", note: "An active Executive Private membership holder. Champagne-gold and charcoal shield emblem." },
   { key: "elite-concierge", name: "Elite Concierge", kind: "membership", aliases: ["elite", "concierge", "elite concierge society"], avoid: [/\bElite Concierge Society\b/] },
+  // Directive 52 §2: Build Your Own Membership experiences (founder-approved names and prices; individual billing).
+  { key: "couples-experience", name: "Couples Experience", kind: "membership", aliases: ["couples upgrade", "couples add-on", "couples membership"], note: "Individual add-on; a partner never inherits it." },
+  { key: "singles-experience", name: "Singles Experience", kind: "membership", aliases: ["singles add-on"] },
+  { key: "professional-experience", name: "Professional Experience", kind: "membership", aliases: ["professional add-on"] },
+  { key: "career-advancement", name: "Career Advancement", kind: "membership", aliases: ["career add-on", "career services"] },
   { key: "elite-member", name: "Elite Member", kind: "membership", note: "An active Elite Concierge membership holder. Signature orange-gold and black crown shield emblem." },
   { key: "identity-verified", name: "Identity Verified", kind: "feature", note: "The orange checkmark: identity verification only, regardless of membership level." },
 

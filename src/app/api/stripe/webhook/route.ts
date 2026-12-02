@@ -127,13 +127,10 @@ export async function POST(request: NextRequest) {
         await db.from("experience_access").update({ status: "revoked" }).eq("user_id", userId).eq("experience", exp).eq("source", "subscription");
       }
     }
-    // Couples upgrade: the partner's In Love access comes from this membership.
+    // Directive 52 §2: Couples is individual. A partner never inherits access from this membership; any access granted
+    // under the former joint model is withdrawn. Each partner holds and pays for their own membership.
     for (const partner of await partnersOf(userId)) {
-      if (entitled && couples && experiences.includes("relationships")) {
-        await db.from("experience_access").upsert({ user_id: partner, experience: "relationships", status: "active", source: "couples_upgrade" });
-      } else {
-        await db.from("experience_access").update({ status: "revoked" }).eq("user_id", partner).eq("experience", "relationships").eq("source", "couples_upgrade");
-      }
+      await db.from("experience_access").update({ status: "revoked" }).eq("user_id", partner).eq("experience", "relationships").eq("source", "couples_upgrade");
     }
   };
 

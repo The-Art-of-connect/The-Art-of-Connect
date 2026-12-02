@@ -29,7 +29,7 @@ const fitsSociety = (p: Plan, c: Current) => !p.love_track || !c.society || c.so
 
 /**
  * Relationship status and membership level work together (directive 44 audit): every plan that includes In Love can carry
- * the couples experience through the Couples upgrade (a second, secure login for the partner and the shared space). These
+ * the couples experience through the Couples Experience (an individual add-on; a partner never inherits it, directive 52). These
  * options are added alongside the published plans; Elite Concierge already includes couples. The upgrade's price comes only
  * from the owner's pricing record — with no approved price, the option shows without a price.
  */

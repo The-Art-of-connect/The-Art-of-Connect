@@ -71,6 +71,11 @@ export async function POST(request: NextRequest) {
   if (parsed.data.kind === "member") {
     if (viewer.accountType === "member" && !viewer.ageEligible) return NextResponse.json({ error: "Age eligibility has not been confirmed for this account." }, { status: 403 });
     const selection = normalizeSelection(catalogue, parsed.data.selection);
+    // Directive 52: one membership subscription per member. A member who already holds one changes it (Change membership)
+    // rather than starting a second subscription that would bill the same experiences twice.
+    const held = createAdminClient();
+    const { count: current } = held ? await held.from("subscriptions").select("id", { count: "exact", head: true }).eq("user_id", viewer.id).eq("kind", "member").in("status", ["active", "trialing", "past_due"]) : { count: 0 };
+    if ((current ?? 0) > 0) return NextResponse.json({ error: "You already have a membership. Use Change membership to add or adjust it; you are never billed twice for the same experience." }, { status: 409 });
     const promo = parsed.data.promo ? await checkPromotion(parsed.data.promo) : null;
     const q = quote(catalogue, selection, promo);
     if (!q.priced || !q.pkg || q.recurringTotal == null) return NextResponse.json({ error: "This membership is not available yet." }, { status: 409 });

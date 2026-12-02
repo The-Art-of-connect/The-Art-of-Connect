@@ -55,6 +55,10 @@ export type PricingCatalogue = {
     requires_experience: Experience | null;
     eligibility: string | null;
     price_cents: number | null;
+    /** Packages that already include this add-on (directive 52: never charged twice). */
+    included_in?: string[];
+    /** Shown with its price; sold only once the founder confirms its contents. */
+    purchasable?: boolean;
   }[];
   professional_packages: {
     slug: string;
@@ -111,20 +115,45 @@ export type Quote = {
 const ORDER: Experience[] = ["business", "counseling", "relationships"];
 const sameSet = (a: Experience[], b: Experience[]) => a.length === b.length && a.every((x) => b.includes(x));
 
+/**
+ * Directive 52: three catalog add-ons ARE experiences, priced through the packages so the member always pays the lowest
+ * genuine price (Professional + Singles is Dual Society, never $49.99 + $39.99) and nothing is offered twice.
+ */
+export const COUPLES_ADDON = "couples-experience";
+export const EXPERIENCE_ADDONS: Record<string, Experience> = { "singles-experience": "relationships", "professional-experience": "business" };
+
+/** The individual Free foundation every member keeps: the base when someone adds only the Couples Experience. */
+export const FOUNDATION: MembershipPackage = {
+  slug: "free", name: "Free membership", tagline: "", description: "", category: "single", experiences: [], love_track: null, benefits: [],
+  highlight: null, monthly_price_cents: 0, annual_price_cents: 0, annual_months_charged: null, onboarding_fee_cents: 0,
+};
+
+/** Whether a package already includes an add-on. */
+export const includedIn = (a: { included_in?: string[] }, pkg: { slug: string; all_access?: boolean } | null | undefined) =>
+  Boolean(pkg && (pkg.all_access || (a.included_in ?? []).includes(pkg.slug)));
+
 /** Keeps only valid, de-duplicated experiences in display order, and valid add-ons. */
 export function normalizeSelection(cat: PricingCatalogue, sel: Selection): Selection {
   const exclusive = sel.package ? cat.packages.find((p) => p.slug === sel.package && p.category === "exclusive") ?? null : null;
+  const picked = new Set(sel.addons ?? []);
+  // Couples is the one Couples Experience, whether chosen as "In Love as a couple" or from the catalog.
+  const couples = Boolean(sel.couples) || picked.has(COUPLES_ADDON);
+  const wanted = new Set<Experience>(sel.experiences ?? []);
+  for (const [slug, exp] of Object.entries(EXPERIENCE_ADDONS)) if (picked.has(slug)) wanted.add(exp);
+  if (couples) wanted.add("relationships");
   // Membership access v2: The Art of Becoming (counseling) is free and included with every account, so it is never a
   // paid selection on its own; exclusive memberships still list all three experiences.
-  const experiences = exclusive ? [...ORDER] : ORDER.filter((x) => x !== "counseling" && sel.experiences?.includes(x));
+  const experiences = exclusive ? [...ORDER] : ORDER.filter((x) => x !== "counseling" && wanted.has(x));
+  // Only add-ons the founder has approved for sale; the experience add-ons are carried by the experiences above.
   const addonSlugs = new Set(
-    cat.addons.filter((a) => a.audience === "member" && (!a.requires_experience || experiences.includes(a.requires_experience))).map((a) => a.slug),
+    cat.addons.filter((a) => a.audience === "member" && a.purchasable !== false && a.slug !== COUPLES_ADDON && !EXPERIENCE_ADDONS[a.slug]
+      && (!a.requires_experience || experiences.includes(a.requires_experience))).map((a) => a.slug),
   );
   return {
     experiences,
     interval: sel.interval === "year" ? "year" : "month",
-    couples: Boolean(sel.couples) && experiences.includes("relationships"),
-    addons: [...new Set(sel.addons ?? [])].filter((s) => addonSlugs.has(s)),
+    couples: couples && experiences.includes("relationships"),
+    addons: [...picked].filter((s) => addonSlugs.has(s)),
     package: exclusive?.slug ?? null,
   };
 }
@@ -138,19 +167,19 @@ export function normalizeSelection(cat: PricingCatalogue, sel: Selection): Selec
 export function matchPackage(cat: PricingCatalogue, rawSel: Selection): { pkg: MembershipPackage | null; needsCouplesUpgrade: boolean } {
   const sel = normalizeSelection(cat, rawSel);
   if (sel.package) {
-    // An exclusive membership keeps the couples experience: Executive Private takes the Couples upgrade like any other plan;
-    // Elite Concierge (all-inclusive) already includes it (directive 44 audit: relationship status never blocks a level up).
+    // An exclusive membership keeps the couples experience: Executive Private adds the Couples Experience like any other
+    // plan; Elite Concierge (all-inclusive) already includes it (directive 44 audit: relationship status never blocks a level up).
     const pkg = cat.packages.find((p) => p.slug === sel.package) ?? null;
-    return { pkg, needsCouplesUpgrade: Boolean(pkg && sel.couples && pkg.experiences.includes("relationships") && !pkg.all_access) };
+    return { pkg, needsCouplesUpgrade: Boolean(pkg && sel.couples && !pkg.all_access) };
   }
-  if (!sel.experiences.length) return { pkg: null, needsCouplesUpgrade: false };
-  const candidates = cat.packages.filter((p) => p.category !== "exclusive" && sameSet(p.experiences, sel.experiences));
-  if (!sel.experiences.includes("relationships")) return { pkg: candidates[0] ?? null, needsCouplesUpgrade: false };
-  const track: LoveTrack = sel.couples ? "couple" : "single";
-  const exact = candidates.find((p) => p.love_track === track);
-  if (exact) return { pkg: exact, needsCouplesUpgrade: false };
-  const general = candidates.find((p) => p.love_track === null) ?? (track === "couple" ? candidates.find((p) => p.love_track === "single") : undefined);
-  return { pkg: general ?? null, needsCouplesUpgrade: Boolean(general) && track === "couple" };
+  // Directive 52: the Couples Experience is an individual add-on on top of whatever the member holds (Free included). It
+  // supplies the couple's In Love experience, so the package is matched on the member's other experiences.
+  const others = sel.couples ? sel.experiences.filter((e) => e !== "relationships") : sel.experiences;
+  if (!others.length) return { pkg: sel.couples ? FOUNDATION : null, needsCouplesUpgrade: sel.couples };
+  const candidates = cat.packages.filter((p) => p.category !== "exclusive" && sameSet(p.experiences, others));
+  if (!others.includes("relationships")) return { pkg: candidates[0] ?? null, needsCouplesUpgrade: sel.couples && candidates.length > 0 };
+  const single = candidates.find((p) => p.love_track === "single") ?? candidates.find((p) => p.love_track === null);
+  return { pkg: single ?? null, needsCouplesUpgrade: false };
 }
 
 /** Cheapest way to buy the same experiences as separate single memberships (null if any is unavailable/unpriced). */
@@ -172,7 +201,8 @@ export function quote(cat: PricingCatalogue, rawSel: Selection, promo?: Promotio
   const sel = normalizeSelection(cat, rawSel);
   const { pkg, needsCouplesUpgrade } = matchPackage(cat, sel);
   const allAccess = Boolean(pkg?.all_access);
-  const addons = allAccess ? [] : cat.addons.filter((a) => sel.addons.includes(a.slug));
+  // Never charge for an add-on the package already includes (directive 52).
+  const addons = allAccess ? [] : cat.addons.filter((a) => sel.addons.includes(a.slug) && !includedIn(a, pkg));
   const empty: Quote = {
     pkg, priced: false, packageMonthly: null, couplesMonthly: null, addonsMonthly: null, monthlyTotal: null,
     separateMonthly: null, bundleSavingsMonthly: null, monthsCharged: null, annualTotal: null, annualSavings: null,

@@ -1,0 +1,188 @@
+# Directive 52: implementation report and migration package
+
+**Date:** December 2, 2026. **Prepared by:** Peace.
+
+**Branch:** `claude/founder-update-dec-02`.
+
+**Companion reports:**
+- [What already existed](directive-52-existing-implementation-2026-12-02.md)
+- [Journey handoff to ChatGPT Work](directive-52-journey-handoff-for-work.md)
+
+Nothing in this report has been applied to the live database, published or switched on. The migration was completed and tested before production write access was requested, as you asked.
+
+## 1. Couples conversion
+
+**Done in the migration and code:**
+- **Joint plan retired, not renamed:** the joint Couples Membership (`couples-membership`) is retired from new enrollment (`is_active = false`). Its name, price and history are unchanged; no live subscription uses it.
+- **One purchasable Couples Experience:**
+  - It is a single catalog add-on, `couples-experience`, at $19.99 per person per month.
+  - The builder's "In Love as a couple" choice and the catalog tile are the same product, charged once.
+  - A trigger keeps the old `pricing_config` price fields in step with the add-on, so no screen can show a second price.
+- **Couples on any membership:** Couples can be added to any membership, including the Free foundation. Elite Concierge includes it; nothing is charged.
+- **No inheritance:** accepting a partner invitation now only links the two accounts (`accept_partner_invitation`). Access that came from a partner's upgrade (`source = 'couples_upgrade'`) is withdrawn: 0 live rows today. Access the partner holds through their own subscription or an owner grant is kept (test v67-7).
+- **Records preserved:** couples, couple members, invitations, shared goals, milestones, calendar events and shared spaces are not touched.
+
+**Tested on the throwaway database (722 checks pass):**
+
+| # | Scenario | Result |
+|---|---|---|
+| 1 | Elite linked to Free | Elite holds all 7 add-ons; the Free partner holds 0 and has no level |
+| 2 | Executive linked to Professional | Each holds only their own (6 and 2); the Professional partner has no Executive level |
+| 3 | One partner buys Couples | The partner accepts the invitation and receives nothing; their own comp grant stays |
+| 4 | Both buy Couples | Two separate subscriptions, each billed to its own member ($19.99 and $69.98) |
+| 5 | One partner downgrades | Only that partner changes (7 → 3); the partner's credits (10) and the couple's records remain |
+| 6 | Partners separate | Both memberships and credits unchanged; the shared goal record remains |
+| 7 | One partner cancels | Their paid access ends and their credits stay theirs; the partner is untouched |
+
+A member cannot read a partner's entitlements, and members cannot change subscriptions (v67-12).
+
+**Journey allowance inheritance:** this is still open with ChatGPT Work. Journey reads a partner's subscription in `journey-server.ts`; the handoff note asks Work to remove that.
+
+## 2. Membership pricing
+
+| Membership | Monthly | Annual (10 months) | Database before | After migration |
+|---|---|---|---|---|
+| Singles | $39.99 | $399.90 | $39.99 ✓ | unchanged |
+| Professional | $49.99 | $499.90 | **$29.99** | $49.99 |
+| Dual Society | $69.99 | $699.90 | **$59.99** | $69.99 |
+| Executive Private | $99.99 | $999.90 | $99.99 ✓ | unchanged |
+| Elite Concierge | $249.99 | $2,499.90 | $249.99 ✓ | unchanged |
+
+Annual billing already charges 10 months (`pricing_config.annual_months_charged = 10`, no package overrides).
+
+**Where prices appear:** the membership pages, package builder, upgrade recommendations, checkout, change-membership flow and Owner Portal all read the one database catalog (`get_public_pricing`). Checkout and change-membership recalculate every amount on the server and never trust the browser.
+
+**Duplicate billing is prevented on the server:**
+- **Included add-ons:** an add-on a package already includes is never charged. For example, Executive plus CONNECT 360 costs $99.99.
+- **Singles and Professional add-ons:** these resolve to the lowest genuine package. Professional plus Singles is Dual Society at $69.99, not $89.98.
+- **One subscription per member:** checkout now refuses to start a second membership subscription for a member who already has one. They are sent to Change membership instead.
+- **Unit tests:** 264 pass, including 5 new Directive 52 pricing tests.
+
+**Stripe Sandbox products:** checkout creates prices inline from the database on each Sandbox session, so there are no stored Stripe products to reconcile. Netlify holds only a test key.
+
+## 3. Build Your Own Membership catalog
+
+All seven approved add-ons are populated with their approved prices and with the packages that already include them:
+
+| Add-on | Price | Included with | Sold now? |
+|---|---|---|---|
+| Couples Experience | $19.99 | Elite | Yes |
+| Singles Experience | $39.99 | Singles, Dual, Executive, Elite | Yes (as In Love) |
+| Professional Experience | $49.99 | Professional, Dual, Executive, Elite | Yes (as In Business) |
+| CONNECT 360 | $29.99 | Executive, Elite | **No:** overlaps to be clarified (§2) |
+| My Intelligence Office | $24.99 | Executive, Elite | **No:** it sits inside CONNECT 360 today |
+| Capital & Funding Intelligence Center | $19.99 | Executive, Elite | **No:** it sits inside CONNECT 360 today |
+| Career Advancement | $14.99 | Professional, Dual, Executive, Elite | **No:** its contents aren't defined yet |
+
+The four that aren't sold yet show their price and say "Available once its contents are confirmed." The server drops them from any request.
+
+**Status: not complete.** As you directed, the catalog stays incomplete until package selection, recommendations, Sandbox checkout, activation and access permissions are tested end to end. Sandbox checkout can't be run from my environment, and the four held add-ons need your decision first.
+
+## 4. Database migration package
+
+**File:** `supabase/migrations/20270209000001_d52_pricing_individual_couples.sql`
+
+**Affected tables and objects:**
+
+| Object | Change |
+|---|---|
+| `membership_packages` | Professional set to 4999 and Dual Society to 6999; `couples-membership` set inactive |
+| `membership_addons` | New columns `included_in` and `purchasable`; the 7 rows inserted (table empty today) |
+| `pricing_config` | Couples name and description updated; price set to 1999 (currently null) |
+| `experience_access` | Rows with `source = 'couples_upgrade'` revoked (0 live rows) |
+| Functions | `accept_partner_invitation` (no grant), `get_public_pricing` (add-on fields; provider prices withheld), and new `addon_included`, `member_addons`, `sync_couples_addon_price` |
+| `dev_tracker` | 4 rows |
+
+**Backup before applying:**
+- Take a Supabase backup or point-in-time snapshot, or export the five tables above.
+- Record the current values: Professional 2999; Dual 5999; `couples-membership` active; `pricing_config` couples name "Couples upgrade", description "Adds a second, secure login for your partner and your shared relationship space.", price null.
+
+**Expected results after applying:**
+- The v3-0 check returns `personal-society:3999, professional-society:4999, dual-society:6999, executive-private:9999, elite-concierge:24999`.
+- `membership_addons` holds 7 rows.
+- No provider price appears publicly.
+- Live member subscriptions (2 Elite, 7 Singles, 1 Executive) are unchanged. Their stored amounts change only at a Stripe update.
+
+**Rollback (one transaction):**
+
+```sql
+begin;
+update public.membership_packages set monthly_price_cents = 2999 where slug = 'professional-society';
+update public.membership_packages set monthly_price_cents = 5999 where slug = 'dual-society';
+update public.membership_packages set is_active = true where slug = 'couples-membership';
+drop trigger if exists sync_couples_addon_price on public.membership_addons;
+update public.membership_addons set is_active = false where slug in ('couples-experience','singles-experience','professional-experience','connect-360','my-intelligence-office','capital-funding','career-advancement');
+update public.pricing_config set couples_upgrade_name = 'Couples upgrade',
+  couples_upgrade_description = 'Adds a second, secure login for your partner and your shared relationship space.', couples_upgrade_monthly_cents = null;
+-- Restore the previous function bodies by re-running them from:
+--   accept_partner_invitation: supabase/migrations/20261126000001_membership_enrollment.sql (lines 406–436)
+--   get_public_pricing:        supabase/migrations/20270112000002_elite_all_inclusive.sql
+commit;
+```
+
+Revoked inherited access is not re-granted on rollback. There were 0 such rows.
+
+**Access requested:**
+- A single Supabase personal access token with the **database_write** scope only.
+- Scoped to The Art of Connect project and set to expire in **1 day**.
+- Not unrestricted, not permanent.
+- I'll use it to apply this one migration, then confirm the expected results above.
+
+## 5. Launch controls
+
+The live switches are **ON**: Public registrations, Live payments, Professional applications and Identity verification. The production launch lock is released.
+
+Real charges can't happen today, because the only Stripe key is a test key and pricing is unpublished (`is_published = false`). Even so, Directive 52 asks for these switches to be off.
+
+**Owner Portal steps:**
+1. Sign in at theartofconnect.com and open **Owner Portal → Settings → Launch controls** (`/admin/settings`).
+2. Under **Feature switches**, find **Public registrations** and click **Turn off**.
+3. Find **Live payments** and click **Turn off**.
+4. Recommended, because these are also commercial launch switches:
+   - Turn off **Professional applications**. Provider pricing isn't approved.
+   - Turn off **Identity verification (Stripe Identity)**. Each verification costs money.
+5. Leave these on so private QA keeps working:
+   - **In Business**, **In Love** and **In Life** experiences, so existing members keep access.
+   - **QA Journey testing**.
+6. Add each private QA tester's email under **Signup allowlist** on the same page. Allowlisted emails and owner-test accounts can still register while public registration is closed. One email is on the list today.
+
+**What keeps working after the switches are off:**
+- Owner and staff Sandbox checkout (staff test checkout works only while Live payments is off).
+- The owner testing session.
+- QA Journey testing.
+- Allowlisted and owner-test registrations.
+
+**Emergency option:** setting `LAUNCH_LOCK=true` for the production context in Netlify closes every switch at once. It also closes the experiences for existing members, so use it only in an emergency.
+
+## 6. Professional Credential Intelligence System
+
+Full findings are in the [existing-implementation report](directive-52-existing-implementation-2026-12-02.md).
+
+**Already exists:**
+- Counselor application with license type, number, one state, expiry, lookup link and a five-item checklist.
+- A database guard that blocks approving a licensed clinician until identity, license lookup and disciplinary checks are recorded (tested).
+- The Owner Portal review queue.
+- A separate CONNECT 360 advisor credentials table.
+- A private credentials storage bucket. It is unused.
+
+**Needs development:**
+1. **Rules registry:** maps service and jurisdiction to regulated or unregulated, with requirements, so renaming a service can't bypass a check. This is the core of "regulated vs unregulated by services and jurisdictions".
+2. **Expiry handling:** reminders, renewal, and booking blocked when a credential expires or the counselor isn't licensed in the client's state.
+3. **Secure document upload:** with an audit trail and a retention policy.
+4. **Separate marks** for identity, license, credentials and experience.
+5. **Provider workflow:** agreements signed before payment, the Credential Accuracy Declaration and Scope of Practice, multiple jurisdictions and a service catalog.
+6. **Listing tied to an active provider subscription.**
+
+**Provider pricing:** withheld from the public catalog by this migration. The proposed $99.99 / $999.90 is not published.
+
+I'll start with the rules registry once you confirm this order.
+
+## 7. Founder decisions needed
+
+1. Apply access: the 1-day database_write token (§4).
+2. Turn off the launch switches (§5).
+3. What CONNECT 360, My Intelligence Office and Capital & Funding each contain as separate add-ons, and what Career Advancement includes.
+4. A Journey allowance for the Couples Experience, if any.
+5. The provider fee ($99.99 / $999.90 proposed).
+6. Plan changes currently use Stripe proration. A downgrade creates a prorated credit, which conflicts with "No prorated ordinary refunds". Legal review is required before this is changed.
+7. Sandbox checkout end-to-end run (owner test session), to complete the catalog.

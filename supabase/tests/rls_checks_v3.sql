@@ -4,10 +4,14 @@
 reset role;
 reset request.jwt.claim.sub;
 
+\echo 'v3-0) Directive 52 approved monthly prices as migrated, before the checks below change any (expect personal-society:3999,professional-society:4999,dual-society:6999,executive-private:9999,elite-concierge:24999):'
+select string_agg(slug || ':' || monthly_price_cents, ',' order by monthly_price_cents) from public.membership_packages
+ where is_active and slug in ('personal-society', 'professional-society', 'dual-society', 'executive-private', 'elite-concierge');
+
 \echo 'v3-1) Anonymous reads pricing tables directly (expect permission denied):'
 set role anon;
 select (select count(*) from public.experience_offerings), (select count(*) from public.membership_packages);
-\echo 'v3-2) Public catalogue before publishing: names yes, prices hidden (expect 3, 6 active packages, null):'
+\echo 'v3-2) Public catalogue before publishing: names yes, prices hidden (expect 3, 5 active packages after directive 52 retired the joint Couples Membership, null):'
 select jsonb_array_length(p->'experiences'), jsonb_array_length(p->'packages'), p->'packages'->0->>'monthly_price_cents' from (select public.get_public_pricing(true) p) x;
 reset role;
 
