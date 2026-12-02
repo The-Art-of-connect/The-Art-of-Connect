@@ -50,7 +50,11 @@ A member cannot read a partner's entitlements, and members cannot change subscri
 
 **Share Your Journey is not built.** Minutes can't be moved by anyone today (v67-18). It is a Journey balance feature, so it belongs to ChatGPT Work, and its transfer rules are still proposals awaiting your approval.
 
-**Journey allowance inheritance:** this is still open with ChatGPT Work. Journey reads a partner's subscription in `journey-server.ts`; the handoff note asks Work to remove that.
+**Journey allowance inheritance: resolved by ChatGPT Work** (commit 5d79260 in this pull request). Journey now uses only the signed-in member's own subscription for text, voice and included Private Sessions. Every Journey purchase and Auto-Reload is credited to the buyer. A Free member who adds the Couples Experience gets no new included Journey allowance; pay-as-you-go credits stay available to them.
+
+Work tested seven fictional account scenarios. On the combined code (this pull request plus #120), 271 unit tests and 728 database checks pass.
+
+**Reconciliation:** none is needed. The live database has no linked couples, no Journey credits or purchases, and no usage recorded against anyone but the person who used it.
 
 ## 2. Membership pricing
 

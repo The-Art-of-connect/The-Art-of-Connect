@@ -4,7 +4,9 @@
 
 Peace has not changed any Journey file. The two items below belong to Work, so the two of us don't make conflicting changes.
 
-## 1. Partner allowance inheritance (correction needed)
+## 1. Partner allowance inheritance: RESOLVED by Work (commit 5d79260)
+
+No live records needed reconciliation. The original request is kept below for the record.
 
 `src/lib/journey-server.ts`, `membershipFor` (around lines 108–131), has two problems:
 
