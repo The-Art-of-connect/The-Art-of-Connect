@@ -6,7 +6,7 @@ import { route } from "@/lib/concierge";
 type Level = "free" | "one" | "complete" | "executive" | "elite";
 
 /** "Ask Journey anything": everyday language in, the right place out. Paid members can continue with Journey by text or voice. */
-export function AskJourney({ level, journey }: { level: Level; journey: boolean }) {
+export function AskJourney({ level, journey, voice = true }: { level: Level; journey: boolean; voice?: boolean }) {
   const [q, setQ] = useState("");
   const [asked, setAsked] = useState("");
   const results = asked ? route(asked, level) : [];
@@ -16,7 +16,7 @@ export function AskJourney({ level, journey }: { level: Level; journey: boolean 
         <span aria-hidden="true" className="text-xl text-gold">✦</span>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask Journey anything…" aria-label="Ask Journey anything" enterKeyHint="go"
           className="min-w-0 flex-1 bg-transparent py-2 text-base text-text placeholder:text-faint focus:outline-none" />
-        {journey && <Link href="/app/journey/voice" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-gold-deep hover:bg-champagne/15" aria-label="Talk with Journey by voice">
+        {journey && voice && <Link href="/app/journey/voice" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-gold-deep hover:bg-champagne/15" aria-label="Talk with Journey by voice">
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
         </Link>}
         <button className="btn btn-gold btn-sm shrink-0">Go</button>

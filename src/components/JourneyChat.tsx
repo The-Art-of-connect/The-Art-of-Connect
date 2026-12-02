@@ -174,7 +174,7 @@ export function JourneyChat({ initialMode = "life", allowance, available, reason
               <p className="display text-3xl text-gold-bright">What&rsquo;s on your mind today?</p>
               <div className="mt-6 flex flex-wrap justify-center gap-2">
                 {STARTERS.map((s) => (
-                  <button key={s} onClick={() => send(s)} disabled={!available || busy || readingHistory} className="rounded-full border border-gold/40 px-4 py-2 text-sm text-ivory/90 transition hover:bg-gold/10 disabled:opacity-50">{s}</button>
+                  <button key={s} type="button" onClick={() => { setText(s); document.getElementById("journey-message")?.focus(); }} disabled={!available || busy || readingHistory} className="rounded-full border border-gold/40 px-4 py-2 text-sm text-ivory/90 transition hover:bg-gold/10 disabled:opacity-50">{s}</button>
                 ))}
               </div>
             </div>

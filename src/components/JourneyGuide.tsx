@@ -26,7 +26,12 @@ export function JourneyGuide({ mod, access, hasAnswers, children }: { mod: Guide
         <p className="eyebrow relative">How would you like to complete this?</p>
         <p className="display relative mt-2 text-2xl text-gold-bright sm:text-3xl">{mod.title}</p>
         <div className="relative mt-5 grid gap-3 sm:grid-cols-3">
-          {journeyOk ? (
+          {journeyOk && access.voice === false ? (
+            <div className="flex flex-col rounded-2xl border border-line bg-white/[0.03] p-4 opacity-75">
+              <span className="text-lg text-ivory/80">Talk to Journey</span>
+              <span className="mt-1 text-xs text-ivory/60">Coming soon. Chat with Journey is available now.</span>
+            </div>
+          ) : journeyOk ? (
             <Link href={voiceHref} className="flex flex-col rounded-2xl border border-gold/50 bg-white/5 p-4 transition hover:border-gold hover:bg-gold/10">
               <span className="text-lg text-gold-bright">Talk to Journey</span>
               <span className="mt-1 text-xs text-ivory/70">A live spoken conversation. Journey guides you through every question.</span>
