@@ -30,7 +30,7 @@ The `couples-membership` row ($10 member / $5 person) belongs to the retired joi
 
 Please don't add or stack an allowance until the founder approves one.
 
-## 3. Share Your Journey (Work's area; rules await founder approval)
+## 3. Share Your Journey (Work's area; APPROVED by the founder, December 2, 2026)
 
 Directive 52 lets members intentionally transfer unused minutes to another registered member. It recommends:
 
@@ -51,3 +51,19 @@ It isn't built, and today no one can move minutes. Security check v67-18 shows a
 | One partner holds Couples | Partner: their own allowance only |
 | Both hold Couples | Two independent allowances, no sharing |
 | Downgrade, separation, cancellation | Purchased minutes stay with the purchaser |
+
+## 5. Founder approval: transfers and rollover (December 2, 2026)
+
+The founder approved **Journey minute transfers (Share Your Journey)** and **rollover minutes**. Implementation belongs to ChatGPT Work. Peace will not change Journey code; Peace will update security check v67-18 with Work when transfers land.
+
+**Requirements already on record:**
+- Each member has an individual allowance.
+- Transfers are intentional only, to another registered member, with recipient opt-in.
+- Each transfer is an atomic ledger debit and credit, idempotent, with balance validation, abuse controls and audit records.
+- The original funding provenance is kept.
+- A transfer is the only way a balance changes holder.
+- Purchased minutes stay with the purchaser through a downgrade, separation or cancellation.
+
+**Still a founder decision:** the Couples Experience Journey allowance (§2).
+
+**Sandbox billing tests (same day) touched no Journey records.** Journey usage was unchanged (2 rows, same checksum).

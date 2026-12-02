@@ -1,0 +1,236 @@
+{
+ "sbx1": {
+  "subs": [
+   {
+    "tier": "professional-society",
+    "status": "canceled",
+    "interval": "month",
+    "amount": 4999,
+    "couples": false,
+    "addons": [],
+    "exp": [
+     "business"
+    ],
+    "cancel_at_period_end": false,
+    "sub": "sub_1UiLu08DTxoWp8vW2LSyKGwB",
+    "trial_end": null
+   }
+  ],
+  "access": [
+   {
+    "exp": "relationships",
+    "status": "revoked",
+    "source": "subscription"
+   },
+   {
+    "exp": "business",
+    "status": "revoked",
+    "source": "subscription"
+   }
+  ],
+  "payments": [
+   {
+    "amount": 3999,
+    "status": "succeeded",
+    "livemode": false,
+    "invoice": "in_1UiLu08DTxoWp8vWEPok7kXU"
+   }
+  ],
+  "trial": null,
+  "addons": [
+   []
+  ],
+  "may_start_new_checkout": true
+ },
+ "sbx2": {
+  "subs": [
+   {
+    "tier": "professional-society",
+    "status": "active",
+    "interval": "year",
+    "amount": 49990,
+    "couples": false,
+    "addons": [],
+    "exp": [
+     "business"
+    ],
+    "cancel_at_period_end": false,
+    "sub": "sub_1UiLw48DTxoWp8vWeI9aLKV4",
+    "trial_end": null
+   }
+  ],
+  "access": [
+   {
+    "exp": "business",
+    "status": "active",
+    "source": "subscription"
+   }
+  ],
+  "payments": [
+   {
+    "amount": 49990,
+    "status": "succeeded",
+    "livemode": false,
+    "invoice": "in_1UiLw48DTxoWp8vWzRqyKhaV"
+   }
+  ],
+  "trial": null,
+  "addons": [
+   [
+    "career-advancement",
+    "professional-experience"
+   ]
+  ],
+  "may_start_new_checkout": false
+ },
+ "sbx3": {
+  "subs": [
+   {
+    "tier": "free",
+    "status": "active",
+    "interval": "month",
+    "amount": 1999,
+    "couples": true,
+    "addons": [],
+    "exp": [
+     "relationships"
+    ],
+    "cancel_at_period_end": false,
+    "sub": "sub_1UiLw88DTxoWp8vWjE7b8GP8",
+    "trial_end": null
+   }
+  ],
+  "access": [
+   {
+    "exp": "relationships",
+    "status": "active",
+    "source": "subscription"
+   }
+  ],
+  "payments": [
+   {
+    "amount": 1999,
+    "status": "succeeded",
+    "livemode": false,
+    "invoice": "in_1UiLw88DTxoWp8vWRQ6L3LVV"
+   }
+  ],
+  "trial": null,
+  "addons": [
+   [
+    "couples-experience"
+   ]
+  ],
+  "may_start_new_checkout": false
+ },
+ "sbx4": {
+  "subs": null,
+  "access": null,
+  "payments": null,
+  "trial": null,
+  "addons": [
+   []
+  ],
+  "may_start_new_checkout": true
+ },
+ "sbx5": {
+  "subs": [
+   {
+    "tier": "professional-society",
+    "status": "active",
+    "interval": "month",
+    "amount": 6998,
+    "couples": true,
+    "addons": [],
+    "exp": [
+     "business",
+     "relationships"
+    ],
+    "cancel_at_period_end": false,
+    "sub": "sub_1UiLwp8DTxoWp8vW1pIzOB0a",
+    "trial_end": null
+   }
+  ],
+  "access": [
+   {
+    "exp": "relationships",
+    "status": "active",
+    "source": "subscription"
+   },
+   {
+    "exp": "business",
+    "status": "active",
+    "source": "subscription"
+   }
+  ],
+  "payments": [
+   {
+    "amount": 6998,
+    "status": "succeeded",
+    "livemode": false,
+    "invoice": "in_1UiLwp8DTxoWp8vWtjzaQik3"
+   }
+  ],
+  "trial": null,
+  "addons": [
+   [
+    "career-advancement",
+    "couples-experience",
+    "professional-experience"
+   ]
+  ],
+  "may_start_new_checkout": false
+ },
+ "sbx6": {
+  "subs": [
+   {
+    "tier": "dual-society",
+    "status": "trialing",
+    "interval": "month",
+    "amount": 6999,
+    "couples": false,
+    "addons": [],
+    "exp": [
+     "business",
+     "relationships"
+    ],
+    "cancel_at_period_end": false,
+    "sub": "sub_1UiLxK8DTxoWp8vWBHUFsx44",
+    "trial_end": "2026-12-17T22:24:54+00:00"
+   }
+  ],
+  "access": [
+   {
+    "exp": "relationships",
+    "status": "active",
+    "source": "subscription"
+   },
+   {
+    "exp": "business",
+    "status": "active",
+    "source": "subscription"
+   }
+  ],
+  "payments": [
+   {
+    "amount": 0,
+    "status": "succeeded",
+    "livemode": false,
+    "invoice": "in_1UiLxK8DTxoWp8vWYTQc6VsZ"
+   }
+  ],
+  "trial": {
+   "package_slug": "dual-society",
+   "status": "active",
+   "ends_at": "2026-12-17T22:24:54+00:00"
+  },
+  "addons": [
+   [
+    "career-advancement",
+    "professional-experience",
+    "singles-experience"
+   ]
+  ],
+  "may_start_new_checkout": false
+ }
+}

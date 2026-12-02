@@ -1,0 +1,596 @@
+{
+ "professional_plus_couples": {
+  "input": {
+   "experiences": [
+    "business"
+   ],
+   "interval": "month",
+   "couples": false,
+   "addons": [
+    "couples-experience"
+   ]
+  },
+  "normalized": {
+   "experiences": [
+    "business",
+    "relationships"
+   ],
+   "interval": "month",
+   "couples": true,
+   "addons": [],
+   "package": null
+  },
+  "pkg": "professional-society",
+  "pkgName": "The Professional Society",
+  "priced": true,
+  "recurringTotal": 6998,
+  "couplesMonthly": 1999,
+  "monthlyTotal": 6998,
+  "annualTotal": 69980,
+  "metadata": {
+   "kind": "member",
+   "tier_slug": "professional-society",
+   "tier_name": "The Professional Society",
+   "experiences": "business,relationships",
+   "interval": "month",
+   "couples": "1",
+   "couples_upgrade": "1",
+   "addons": "",
+   "amount_cents": "6998",
+   "monthly_equivalent_cents": "6998",
+   "promo": "",
+   "trial": "0"
+  }
+ },
+ "executive_plus_couples": {
+  "input": {
+   "experiences": [],
+   "interval": "month",
+   "couples": false,
+   "addons": [
+    "couples-experience"
+   ],
+   "package": "executive-private"
+  },
+  "normalized": {
+   "experiences": [
+    "business",
+    "counseling",
+    "relationships"
+   ],
+   "interval": "month",
+   "couples": true,
+   "addons": [],
+   "package": "executive-private"
+  },
+  "pkg": "executive-private",
+  "pkgName": "Executive Private",
+  "priced": true,
+  "recurringTotal": 11998,
+  "couplesMonthly": 1999,
+  "monthlyTotal": 11998,
+  "annualTotal": 119980,
+  "metadata": {
+   "kind": "member",
+   "tier_slug": "executive-private",
+   "tier_name": "Executive Private",
+   "experiences": "business,counseling,relationships",
+   "interval": "month",
+   "couples": "1",
+   "couples_upgrade": "1",
+   "addons": "",
+   "amount_cents": "11998",
+   "monthly_equivalent_cents": "11998",
+   "promo": "",
+   "trial": "0"
+  }
+ },
+ "singles_plus_professional_addon": {
+  "input": {
+   "experiences": [
+    "relationships"
+   ],
+   "interval": "month",
+   "couples": false,
+   "addons": [
+    "professional-experience"
+   ]
+  },
+  "normalized": {
+   "experiences": [
+    "business",
+    "relationships"
+   ],
+   "interval": "month",
+   "couples": false,
+   "addons": [],
+   "package": null
+  },
+  "pkg": "dual-society",
+  "pkgName": "Dual Society",
+  "priced": true,
+  "recurringTotal": 6999,
+  "couplesMonthly": 0,
+  "monthlyTotal": 6999,
+  "annualTotal": 69990,
+  "metadata": {
+   "kind": "member",
+   "tier_slug": "dual-society",
+   "tier_name": "Dual Society",
+   "experiences": "business,relationships",
+   "interval": "month",
+   "couples": "0",
+   "couples_upgrade": "0",
+   "addons": "",
+   "amount_cents": "6999",
+   "monthly_equivalent_cents": "6999",
+   "promo": "",
+   "trial": "0"
+  }
+ },
+ "singles_month": {
+  "input": {
+   "experiences": [
+    "relationships"
+   ],
+   "interval": "month",
+   "couples": false,
+   "addons": []
+  },
+  "normalized": {
+   "experiences": [
+    "relationships"
+   ],
+   "interval": "month",
+   "couples": false,
+   "addons": [],
+   "package": null
+  },
+  "pkg": "personal-society",
+  "pkgName": "The Personal Society",
+  "priced": true,
+  "recurringTotal": 3999,
+  "couplesMonthly": 0,
+  "monthlyTotal": 3999,
+  "annualTotal": 39990,
+  "metadata": {
+   "kind": "member",
+   "tier_slug": "personal-society",
+   "tier_name": "The Personal Society",
+   "experiences": "relationships",
+   "interval": "month",
+   "couples": "0",
+   "couples_upgrade": "0",
+   "addons": "",
+   "amount_cents": "3999",
+   "monthly_equivalent_cents": "3999",
+   "promo": "",
+   "trial": "0"
+  }
+ },
+ "professional_year": {
+  "input": {
+   "experiences": [
+    "business"
+   ],
+   "interval": "year",
+   "couples": false,
+   "addons": []
+  },
+  "normalized": {
+   "experiences": [
+    "business"
+   ],
+   "interval": "year",
+   "couples": false,
+   "addons": [],
+   "package": null
+  },
+  "pkg": "professional-society",
+  "pkgName": "The Professional Society",
+  "priced": true,
+  "recurringTotal": 49990,
+  "couplesMonthly": 0,
+  "monthlyTotal": 4999,
+  "annualTotal": 49990,
+  "metadata": {
+   "kind": "member",
+   "tier_slug": "professional-society",
+   "tier_name": "The Professional Society",
+   "experiences": "business",
+   "interval": "year",
+   "couples": "0",
+   "couples_upgrade": "0",
+   "addons": "",
+   "amount_cents": "49990",
+   "monthly_equivalent_cents": "4166",
+   "promo": "",
+   "trial": "0"
+  }
+ },
+ "singles_couples_month": {
+  "input": {
+   "experiences": [
+    "relationships"
+   ],
+   "interval": "month",
+   "couples": false,
+   "addons": [
+    "couples-experience"
+   ]
+  },
+  "normalized": {
+   "experiences": [
+    "relationships"
+   ],
+   "interval": "month",
+   "couples": true,
+   "addons": [],
+   "package": null
+  },
+  "pkg": "free",
+  "pkgName": "Free membership",
+  "priced": true,
+  "recurringTotal": 1999,
+  "couplesMonthly": 1999,
+  "monthlyTotal": 1999,
+  "annualTotal": 19990,
+  "metadata": {
+   "kind": "member",
+   "tier_slug": "free",
+   "tier_name": "Free membership",
+   "experiences": "relationships",
+   "interval": "month",
+   "couples": "1",
+   "couples_upgrade": "1",
+   "addons": "",
+   "amount_cents": "1999",
+   "monthly_equivalent_cents": "1999",
+   "promo": "",
+   "trial": "0"
+  }
+ },
+ "couples_only_month": {
+  "input": {
+   "experiences": [],
+   "interval": "month",
+   "couples": false,
+   "addons": [
+    "couples-experience"
+   ]
+  },
+  "normalized": {
+   "experiences": [
+    "relationships"
+   ],
+   "interval": "month",
+   "couples": true,
+   "addons": [],
+   "package": null
+  },
+  "pkg": "free",
+  "pkgName": "Free membership",
+  "priced": true,
+  "recurringTotal": 1999,
+  "couplesMonthly": 1999,
+  "monthlyTotal": 1999,
+  "annualTotal": 19990,
+  "metadata": {
+   "kind": "member",
+   "tier_slug": "free",
+   "tier_name": "Free membership",
+   "experiences": "relationships",
+   "interval": "month",
+   "couples": "1",
+   "couples_upgrade": "1",
+   "addons": "",
+   "amount_cents": "1999",
+   "monthly_equivalent_cents": "1999",
+   "promo": "",
+   "trial": "0"
+  }
+ },
+ "dual_month": {
+  "input": {
+   "experiences": [
+    "business",
+    "relationships"
+   ],
+   "interval": "month",
+   "couples": false,
+   "addons": []
+  },
+  "normalized": {
+   "experiences": [
+    "business",
+    "relationships"
+   ],
+   "interval": "month",
+   "couples": false,
+   "addons": [],
+   "package": null
+  },
+  "pkg": "dual-society",
+  "pkgName": "Dual Society",
+  "priced": true,
+  "recurringTotal": 6999,
+  "couplesMonthly": 0,
+  "monthlyTotal": 6999,
+  "annualTotal": 69990,
+  "metadata": {
+   "kind": "member",
+   "tier_slug": "dual-society",
+   "tier_name": "Dual Society",
+   "experiences": "business,relationships",
+   "interval": "month",
+   "couples": "0",
+   "couples_upgrade": "0",
+   "addons": "",
+   "amount_cents": "6999",
+   "monthly_equivalent_cents": "6999",
+   "promo": "",
+   "trial": "0"
+  }
+ },
+ "professional_month": {
+  "input": {
+   "experiences": [
+    "business"
+   ],
+   "interval": "month",
+   "couples": false,
+   "addons": []
+  },
+  "normalized": {
+   "experiences": [
+    "business"
+   ],
+   "interval": "month",
+   "couples": false,
+   "addons": [],
+   "package": null
+  },
+  "pkg": "professional-society",
+  "pkgName": "The Professional Society",
+  "priced": true,
+  "recurringTotal": 4999,
+  "couplesMonthly": 0,
+  "monthlyTotal": 4999,
+  "annualTotal": 49990,
+  "metadata": {
+   "kind": "member",
+   "tier_slug": "professional-society",
+   "tier_name": "The Professional Society",
+   "experiences": "business",
+   "interval": "month",
+   "couples": "0",
+   "couples_upgrade": "0",
+   "addons": "",
+   "amount_cents": "4999",
+   "monthly_equivalent_cents": "4999",
+   "promo": "",
+   "trial": "0"
+  }
+ },
+ "executive_month": {
+  "input": {
+   "experiences": [],
+   "interval": "month",
+   "couples": false,
+   "addons": [],
+   "package": "executive-private"
+  },
+  "normalized": {
+   "experiences": [
+    "business",
+    "counseling",
+    "relationships"
+   ],
+   "interval": "month",
+   "couples": false,
+   "addons": [],
+   "package": "executive-private"
+  },
+  "pkg": "executive-private",
+  "pkgName": "Executive Private",
+  "priced": true,
+  "recurringTotal": 9999,
+  "couplesMonthly": 0,
+  "monthlyTotal": 9999,
+  "annualTotal": 99990,
+  "metadata": {
+   "kind": "member",
+   "tier_slug": "executive-private",
+   "tier_name": "Executive Private",
+   "experiences": "business,counseling,relationships",
+   "interval": "month",
+   "couples": "0",
+   "couples_upgrade": "0",
+   "addons": "",
+   "amount_cents": "9999",
+   "monthly_equivalent_cents": "9999",
+   "promo": "",
+   "trial": "0"
+  }
+ },
+ "executive_year": {
+  "input": {
+   "experiences": [],
+   "interval": "year",
+   "couples": false,
+   "addons": [],
+   "package": "executive-private"
+  },
+  "normalized": {
+   "experiences": [
+    "business",
+    "counseling",
+    "relationships"
+   ],
+   "interval": "year",
+   "couples": false,
+   "addons": [],
+   "package": "executive-private"
+  },
+  "pkg": "executive-private",
+  "pkgName": "Executive Private",
+  "priced": true,
+  "recurringTotal": 99990,
+  "couplesMonthly": 0,
+  "monthlyTotal": 9999,
+  "annualTotal": 99990,
+  "metadata": {
+   "kind": "member",
+   "tier_slug": "executive-private",
+   "tier_name": "Executive Private",
+   "experiences": "business,counseling,relationships",
+   "interval": "year",
+   "couples": "0",
+   "couples_upgrade": "0",
+   "addons": "",
+   "amount_cents": "99990",
+   "monthly_equivalent_cents": "8333",
+   "promo": "",
+   "trial": "0"
+  }
+ },
+ "elite_with_everything": {
+  "input": {
+   "experiences": [],
+   "interval": "month",
+   "couples": true,
+   "addons": [
+    "couples-experience",
+    "connect-360",
+    "my-intelligence-office",
+    "capital-funding",
+    "career-advancement",
+    "singles-experience",
+    "professional-experience"
+   ],
+   "package": "elite-concierge"
+  },
+  "normalized": {
+   "experiences": [
+    "business",
+    "counseling",
+    "relationships"
+   ],
+   "interval": "month",
+   "couples": true,
+   "addons": [],
+   "package": "elite-concierge"
+  },
+  "pkg": "elite-concierge",
+  "pkgName": "Elite Concierge",
+  "priced": true,
+  "recurringTotal": 24999,
+  "couplesMonthly": 0,
+  "monthlyTotal": 24999,
+  "annualTotal": 249990,
+  "metadata": {
+   "kind": "member",
+   "tier_slug": "elite-concierge",
+   "tier_name": "Elite Concierge",
+   "experiences": "business,counseling,relationships",
+   "interval": "month",
+   "couples": "1",
+   "couples_upgrade": "1",
+   "addons": "",
+   "amount_cents": "24999",
+   "monthly_equivalent_cents": "24999",
+   "promo": "",
+   "trial": "0"
+  }
+ },
+ "singles_plus_held": {
+  "input": {
+   "experiences": [
+    "relationships"
+   ],
+   "interval": "month",
+   "couples": false,
+   "addons": [
+    "connect-360",
+    "my-intelligence-office",
+    "capital-funding",
+    "career-advancement"
+   ]
+  },
+  "normalized": {
+   "experiences": [
+    "relationships"
+   ],
+   "interval": "month",
+   "couples": false,
+   "addons": [],
+   "package": null
+  },
+  "pkg": "personal-society",
+  "pkgName": "The Personal Society",
+  "priced": true,
+  "recurringTotal": 3999,
+  "couplesMonthly": 0,
+  "monthlyTotal": 3999,
+  "annualTotal": 39990,
+  "metadata": {
+   "kind": "member",
+   "tier_slug": "personal-society",
+   "tier_name": "The Personal Society",
+   "experiences": "relationships",
+   "interval": "month",
+   "couples": "0",
+   "couples_upgrade": "0",
+   "addons": "",
+   "amount_cents": "3999",
+   "monthly_equivalent_cents": "3999",
+   "promo": "",
+   "trial": "0"
+  }
+ },
+ "dual_plus_singles_and_prof_addons": {
+  "input": {
+   "experiences": [
+    "business",
+    "relationships"
+   ],
+   "interval": "month",
+   "couples": false,
+   "addons": [
+    "singles-experience",
+    "professional-experience"
+   ]
+  },
+  "normalized": {
+   "experiences": [
+    "business",
+    "relationships"
+   ],
+   "interval": "month",
+   "couples": false,
+   "addons": [],
+   "package": null
+  },
+  "pkg": "dual-society",
+  "pkgName": "Dual Society",
+  "priced": true,
+  "recurringTotal": 6999,
+  "couplesMonthly": 0,
+  "monthlyTotal": 6999,
+  "annualTotal": 69990,
+  "metadata": {
+   "kind": "member",
+   "tier_slug": "dual-society",
+   "tier_name": "Dual Society",
+   "experiences": "business,relationships",
+   "interval": "month",
+   "couples": "0",
+   "couples_upgrade": "0",
+   "addons": "",
+   "amount_cents": "6999",
+   "monthly_equivalent_cents": "6999",
+   "promo": "",
+   "trial": "0"
+  }
+ }
+}
