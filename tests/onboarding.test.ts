@@ -70,14 +70,20 @@ test("singles must be 30+, other members 21+", () => {
 
 const ready: ActivationInput = {
   track: "single", dateOfBirth: "1980-01-01", emailConfirmed: true, identityVerified: true, idAgeConfirmed: true,
-  photoVerified: true, agreementsAccepted: true, openSafetyRestriction: false, welcomeStageComplete: true,
+  photoCurrent: true, agreementsAccepted: true, openSafetyRestriction: false, welcomeStageComplete: true,
 };
 
 test("matchmaking activates only when every verification is complete", () => {
   assert.deepEqual(matchmakingBlockers(ready, today), []);
-  assert.equal(matchmakingBlockers({ ...ready, photoVerified: false }, today).length, 1);
   assert.equal(matchmakingBlockers({ ...ready, idAgeConfirmed: false }, today).length, 1);
   assert.equal(matchmakingBlockers({ ...ready, dateOfBirth: "2000-01-01" }, today).length, 1);
+});
+
+test("an expired or missing photograph never blocks matchmaking (directive 53 §2)", () => {
+  assert.deepEqual(matchmakingBlockers({ ...ready, photoCurrent: false }, today), []);
+  const { photoCurrent: _omit, ...withoutPhoto } = ready;
+  assert.deepEqual(matchmakingBlockers(withoutPhoto, today), []);
+  assert.ok(!matchmakingBlockers({ ...ready, photoCurrent: false, identityVerified: false }, today).some((b) => /photo/i.test(b)));
 });
 
 test("a safety restriction blocks matchmaking regardless of membership", () => {

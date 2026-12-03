@@ -90,6 +90,13 @@ export const BRAND_TERMS = [
   { key: "connect-calendar", name: "The Connect Calendar", kind: "feature", aliases: ["calendar", "events calendar"] },
   { key: "connection-feed", name: "The Connection Feed", kind: "feature", aliases: ["feed", "posts", "updates"] },
   { key: "find-people", name: "Find People Like Me", kind: "feature", aliases: ["find people", "people search", "members like me"] },
+  // Directive 53 §§2–3 (directive 52 §5). Descriptive working names, taken from the directive, awaiting founder approval.
+  { key: "annual-photograph-refresh", name: "Annual Photograph Refresh", kind: "feature",
+    aliases: ["photo refresh", "update my photo", "profile photo", "photo expired", "current photo"],
+    note: "Working name from directive 53 §2, awaiting founder approval. Separate from Identity Verified." },
+  { key: "photograph-customization", name: "Photograph Customization", kind: "feature",
+    aliases: ["photo background", "digital background", "blur background", "background customization"],
+    note: "Working name from directive 53 §3, awaiting founder approval. Backgrounds only; never alters appearance." },
 
   // Memberships (the five levels; directive 20)
   { key: "level-free", name: "Complimentary", kind: "membership", aliases: ["free", "free membership"] },

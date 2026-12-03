@@ -14,6 +14,7 @@ export const ADMIN_SECTIONS: { href: string; label: string; roles: StaffRole[]; 
   { href: "/admin/elite", label: "Elite Management Center", roles: ["owner"], group: "People" },
   { href: "/admin/assist", label: "Assistance Center", roles: ["owner", "admin"], group: "People" },
   { href: "/admin/social", label: "Community & Social", roles: ["owner", "admin", "moderator"], group: "People" },
+  { href: "/admin/photographs", label: "Photographs", roles: ["owner"], group: "People" },
   { href: "/admin/circle", label: "Global Conversation Control Center", roles: ["owner", "admin", "moderator"], group: "People" },
   { href: "/admin/vault", label: "Document Vault security", roles: ["owner"], group: "People" },
   { href: "/admin/intelligence", label: "Intelligence Division", roles: ["owner"], group: "People" },

@@ -249,7 +249,12 @@ export type ActivationInput = {
   identityVerified: boolean;
   /** Identity provider confirmed the age on the ID, not just the typed date of birth. */
   idAgeConfirmed: boolean;
-  photoVerified: boolean;
+  /**
+   * Whether the member's profile photograph is current (directives 52 and 53 §2). Informational only: an expired
+   * photograph is hidden from other members and the member is invited to refresh it, but it NEVER blocks matchmaking,
+   * membership or paid privileges, and it is never part of identity verification.
+   */
+  photoCurrent?: boolean;
   agreementsAccepted: boolean;
   openSafetyRestriction: boolean;
   welcomeStageComplete: boolean;
@@ -259,7 +264,7 @@ export type ActivationInput = {
  * Whether a single may be shown in matchmaking. Payment and membership level
  * are deliberately not inputs: they can never override a safety requirement.
  * Readiness assessment results are not inputs either — they are educational
- * and never decide who may date.
+ * and never decide who may date. Nor is the photograph's age (directive 53 §2).
  */
 export function matchmakingBlockers(i: ActivationInput, today: Date = new Date()): string[] {
   const out: string[] = [];
@@ -269,7 +274,6 @@ export function matchmakingBlockers(i: ActivationInput, today: Date = new Date()
   if (!i.welcomeStageComplete) out.push("Complete Welcome & Authenticity.");
   if (!i.dateOfBirth || !ageEligibility(i.dateOfBirth, "single", today).eligible) out.push(`Singles must be ${MIN_AGE_SINGLES} or older.`);
   if (!i.identityVerified || !i.idAgeConfirmed) out.push("Verify your identity and age.");
-  if (!i.photoVerified) out.push("Verify a current photo.");
   if (i.openSafetyRestriction) out.push("Your account is under safety review.");
   return out;
 }

@@ -65,7 +65,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
           return (
             <li key={r.id} className="glass p-5">
               <div className="flex items-start gap-3">
-                <Avatar name={d.display_name} url={d.avatar_path ? urls[d.avatar_path] : null} size={52} />
+                <Avatar name={d.display_name} url={d.avatar_path ? urls[d.avatar_path] : null} size={52} digital={Boolean(d.digital_background)} />
                 <div className="min-w-0 flex-1"><PersonName p={d} id={r.id} />{d.headline && <p className="text-xs text-muted">{d.headline}</p>}</div>
                 <span className={`rounded-full px-2 py-0.5 text-[0.65rem] uppercase tracking-wider ${r.fit === "strong" ? "bg-[#e8701a]/15 text-[#c8701a]" : "bg-gold/10 text-gold-deep"}`}>{r.fit === "strong" ? "Naturally aligned" : "Worth meeting"}</span>
               </div>

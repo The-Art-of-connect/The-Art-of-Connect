@@ -222,6 +222,18 @@ export const templates = {
       ],
       action: { label: "Open My Daily Sanctuary", url: `${SITE}/app/sanctuary` },
     })),
+  // Annual Photograph Refresh (directive 53 §2). Timing is proposed (30 and 7 days) and switched off until approved.
+  photoRefreshReminder: (f: { name?: string | null; expires: string; days: number }) =>
+    t(f, ({ name, expires, days }) => ({
+      subject: "Time for a fresh profile photograph",
+      preheader: `Your profile photograph is current until ${expires}.`,
+      heading: `Hello, ${first(name)}.`,
+      paragraphs: [
+        `Your profile photograph is current until ${expires}${days > 1 ? `, about ${days} days from now` : ""}. When you have a moment, add a recent photograph so members continue to see you as you are today.`,
+        "Nothing about your membership, matchmaking or privileges changes if your photograph expires: members simply see a question mark until you add a new one. Changing only your background does not count as a new photograph.",
+      ],
+      action: { label: "Update my photograph", url: `${SITE}/app/connect/profile#photograph` },
+    })),
   futureLetter: (f: { name?: string | null; written: string }) =>
     t(f, ({ name, written }) => ({
       subject: "A letter from your past self has arrived",

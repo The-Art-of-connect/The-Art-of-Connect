@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyCron } from "@/lib/cron";
 import { assistSweep } from "@/lib/assist";
 import { sanctuaryCron } from "@/lib/sanctuary-cron";
+import { photoRefreshCron } from "@/lib/photo-refresh-cron";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email";
 import { templates } from "@/lib/email-templates";
@@ -26,6 +27,8 @@ export async function POST(req: Request) {
   try { await assistSweep(); } catch { /* best-effort */ }
   // My Daily Sanctuary: optional reminders members chose, and letters to their future selves.
   try { await sanctuaryCron(); } catch { /* best-effort */ }
+  // Annual Photograph Refresh (directive 53 §2): reminders, only when the owner has switched them on.
+  try { await photoRefreshCron(); } catch { /* best-effort */ }
   // The Becoming Circle: keep the next 48 hours of four-hour slots filled from the owner-approved pool.
   try { await db.rpc("circle_fill_slots"); } catch { /* best-effort */ }
   // Live Q&A (directive 43): create the owner-scheduled sessions, mark them live, and deliver Message Center invitations.

@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { allow } from "@/lib/ratelimit";
 import type { ActionResult } from "@/app/actions/admin";
 import { EVENT_CATEGORIES, INTERESTS, REPORT_REASONS, SEEKING, TIMEZONES, cleanList } from "@/lib/social";
+import { cleanImage } from "@/lib/photo-image";
 
 const ok = (message: string): ActionResult => ({ ok: true, message });
 const fail = (message: string): ActionResult => ({ ok: false, message });
@@ -22,18 +23,6 @@ async function member() {
 }
 const SIGN_IN = fail("Please sign in with your own account (not a preview).");
 
-/** Re-encodes an image to strip location and camera metadata, and limits its size. */
-async function cleanImage(file: File): Promise<{ data: Buffer; ext: string; type: string } | string> {
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return "Please choose a JPEG, PNG or WebP photograph.";
-  if (file.size > 10 * 1024 * 1024) return "Please choose a photograph under 10 MB.";
-  try {
-    const sharp = (await import("sharp")).default;
-    const data = await sharp(Buffer.from(await file.arrayBuffer())).rotate().resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true }).webp({ quality: 85 }).toBuffer();
-    return { data, ext: "webp", type: "image/webp" };
-  } catch {
-    return "That photograph couldn't be processed. Please try another.";
-  }
-}
 async function uploadImage(m: NonNullable<Awaited<ReturnType<typeof member>>>, file: File) {
   const img = await cleanImage(file);
   if (typeof img === "string") return { error: img } as const;
