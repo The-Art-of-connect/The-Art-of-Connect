@@ -44,7 +44,7 @@ export default async function OnboardingHub() {
       </ol>
       <div className="mt-8 space-y-3">
         <Notice>Save your progress before leaving a stage. You can return to your saved answers on any device. Readiness results are still under review.</Notice>
-        <Notice>Before matchmaking begins, we verify your email, identity, age and a current photo. Your legal name, date of birth and verification details are never shown to other members.</Notice>
+        <Notice>Before matchmaking begins, we verify your email, identity and age. Your profile photograph is refreshed once a year, and an expired photograph never pauses matchmaking or your membership. Your legal name, date of birth and verification details are never shown to other members.</Notice>
       </div>
     </>
   );

@@ -6,12 +6,35 @@ import { EVENT_CATEGORY_LABEL, EVENT_ORIGIN_LABEL, POST_KINDS, REPORT_REASONS } 
 import type { Feed, Person } from "@/lib/social-server";
 import { formatEventTime } from "@/lib/social-server";
 
-export function Avatar({ name, url, size = 44 }: { name: string | null; url?: string | null; size?: number }) {
-  const initials = (name ?? "?").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-  return url
+/**
+ * A member's profile photograph. With no current photograph (none yet, or expired under the Annual Photograph Refresh,
+ * directive 53 §2) the server returns no link and the branded question mark is shown instead. `digital` labels a
+ * photograph shown with a digital background (directive 52 §5).
+ */
+export function Avatar({ url, size = 44, digital = false }: { name: string | null; url?: string | null; size?: number; digital?: boolean }) {
+  if (!url) return <PhotoPlaceholder size={size} />;
+  const img = (
     // eslint-disable-next-line @next/next/no-img-element
-    ? <img src={url} alt="" width={size} height={size} className="shrink-0 rounded-full border border-gold/40 object-cover" style={{ width: size, height: size }} />
-    : <span aria-hidden="true" className="flex shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/10 font-semibold text-gold-deep" style={{ width: size, height: size, fontSize: size * 0.36 }}>{initials}</span>;
+    <img src={url} alt="" title={digital ? "Digital background" : undefined} width={size} height={size} className="shrink-0 rounded-full border border-gold/40 object-cover" style={{ width: size, height: size }} />
+  );
+  if (!digital) return img;
+  return (
+    <span className="relative inline-flex shrink-0 flex-col items-center">
+      {img}
+      {size >= 64
+        ? <span className="mt-1 rounded-full border border-line bg-ivory/80 px-2 text-[0.6rem] text-muted">Digital background</span>
+        : <span className="sr-only">Digital background</span>}
+    </span>
+  );
+}
+
+/** The branded question mark shown where a current photograph is not available. */
+export function PhotoPlaceholder({ size = 44 }: { size?: number }) {
+  return (
+    <span role="img" aria-label="Photograph not available" title="Photograph not available"
+      className="flex shrink-0 items-center justify-center rounded-full border border-gold/50 bg-gradient-to-br from-[#F8F3E9] to-[#E8D9C5] font-semibold text-gold-deep"
+      style={{ width: size, height: size, fontSize: size * 0.5, fontFamily: "var(--font-display, serif)" }}>?</span>
+  );
 }
 
 export function PersonName({ p, id }: { p?: Person; id: string }) {
@@ -52,7 +75,7 @@ export function PostCard({ post, feed, viewerId, showComments = false, comments 
   return (
     <article className="glass !p-0 overflow-hidden">
       <header className="flex items-start gap-3 px-5 pt-5">
-        <Avatar name={a?.display_name ?? null} url={a?.avatar_path ? feed.urls[a.avatar_path] : null} />
+        <Avatar name={a?.display_name ?? null} url={a?.avatar_path ? feed.urls[a.avatar_path] : null} digital={Boolean(a?.digital_background)} />
         <div className="min-w-0 flex-1">
           <PersonName p={a} id={post.author_id} />
           <p className="text-xs text-faint">

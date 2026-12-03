@@ -6,7 +6,9 @@ export type Person = { user_id: string; display_name: string | null; headline: s
   interests: string[] | null; seeking: string[] | null; avatar_path: string | null; elite: boolean; connection_status: string | null; connection_direction: string | null;
   shared_interests: number; shared_circles: number;
   /** Membership distinction and identity verification (directive 39). */
-  distinction?: "executive" | "elite" | null; verified?: boolean };
+  distinction?: "executive" | "elite" | null; verified?: boolean;
+  /** Shown with a digital background (labeled wherever shown, directive 52 §5). avatar_path is null when the photograph has expired. */
+  digital_background?: boolean };
 
 export type FeedPost = { id: string; author_id: string; kind: string; body: string | null; photo_path: string | null; audience: string; circle_id: string | null; event_id: string | null; created_at: string };
 
@@ -20,11 +22,14 @@ export async function signPhotos(db: SupabaseClient, paths: (string | null | und
 
 export async function people(db: SupabaseClient, ids: string[]) {
   if (!ids.length) return {} as Record<string, Person>;
-  const [{ data }, marks] = await Promise.all([
-    db.rpc("social_directory", { p_ids: [...new Set(ids)], p_seeking: null, p_limit: 200 }),
+  const unique = [...new Set(ids)];
+  const [{ data }, marks, { data: digital }] = await Promise.all([
+    db.rpc("social_directory", { p_ids: unique, p_seeking: null, p_limit: 200 }),
     memberMarks(db, ids),
+    db.rpc("photo_digital_labels", { p_ids: unique }),
   ]);
-  return Object.fromEntries(((data ?? []) as Person[]).map((p) => [p.user_id, { ...p, distinction: marks[p.user_id]?.distinction ?? null, verified: marks[p.user_id]?.verified ?? false }]));
+  const labeled = new Set(((digital ?? []) as unknown[]).map((d) => (typeof d === "string" ? d : (d as Record<string, string>)?.photo_digital_labels)));
+  return Object.fromEntries(((data ?? []) as Person[]).map((p) => [p.user_id, { ...p, distinction: marks[p.user_id]?.distinction ?? null, verified: marks[p.user_id]?.verified ?? false, digital_background: labeled.has(p.user_id) }]));
 }
 
 /** Loads a feed page with authors, photos, counts, the viewer's reactions and any shared events. */

@@ -30,7 +30,10 @@ export default async function MemberProfile({ params }: { params: Promise<{ id: 
     loadFeed(db, viewer.id, { limit: 20 }),
   ]);
   const self = me ? (await db.from("social_profiles").select("*").eq("user_id", id).maybeSingle()).data : null;
-  const prof = p ?? (self ? { ...self, display_name: viewer.displayName, elite: false, connection_status: null, connection_direction: null, shared_interests: 0, shared_circles: 0 } : null);
+  // "As members see it": my photograph only while it is current (Annual Photograph Refresh), else the question mark.
+  const mine = me ? ((await db.rpc("my_profile_photo")).data as { path: string; display_path: string | null; current: boolean } | null) : null;
+  const ownAvatar = mine?.current ? mine.display_path ?? mine.path : null;
+  const prof = p ?? (self ? { ...self, avatar_path: ownAvatar, display_name: viewer.displayName, elite: false, connection_status: null, connection_direction: null, shared_interests: 0, shared_circles: 0 } : null);
   const urls = await signPhotos(db, [...(photos ?? []).map((x) => x.path), prof?.avatar_path]);
   const posts = feed.posts.filter((x) => x.author_id === id);
   const connected = p?.connection_status === "accepted";
@@ -40,7 +43,7 @@ export default async function MemberProfile({ params }: { params: Promise<{ id: 
     <div className="space-y-6">
       <section className="glass p-6 sm:p-8">
         <div className="flex flex-wrap items-start gap-5">
-          <Avatar name={prof?.display_name ?? null} url={prof?.avatar_path ? urls[prof.avatar_path] : null} size={96} />
+          <Avatar name={prof?.display_name ?? null} url={prof?.avatar_path ? urls[prof.avatar_path] : null} size={96} digital={Boolean(p?.digital_background)} />
           <div className="min-w-0 flex-1">
             <h1 className="display flex flex-wrap items-center gap-3 text-4xl">{prof?.display_name ?? "Member"}<MemberMarks distinction={marks?.distinction} verified={marks?.verified} size={22} label interactive /></h1>
             {prof?.headline && <p className="mt-1 text-muted">{prof.headline}</p>}
