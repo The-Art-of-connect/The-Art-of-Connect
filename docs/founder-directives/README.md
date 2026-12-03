@@ -55,6 +55,7 @@ changes an earlier one, the later one wins.
 | 49 | [Journey Pre-Launch QA Testing](49-journey-pre-launch-qa-testing.md) | Owner-authorized Journey testing for the fictional QA account before live payments, within its selected tier and all spending limits. |
 | 51 | [Comprehensive Platform Correction, Luxury Experience and Functional Readiness](51-comprehensive-platform-correction.md) | Platform inventory, luxury standards, Home and navigation, membership revenue rules, Journey dollar allowances per membership, In Life, In Love and In Business completion. More sections follow. |
 | 52 | [Consolidated Founder Update, December 2, 2026](52-consolidated-founder-update-dec-02.md) | Approved membership and Build Your Own prices, individual Couples, Journey minutes (with Work), nonrefundable billing, Sandbox only, profile photos and contact privacy, Professional Provider and credential intelligence. Supersedes conflicting earlier instructions. |
+| 53 | [Directive 52: Sandbox Remediation and Outstanding Implementation](53-d52-sandbox-remediation.md) | Downgrades at renewal with no credits, upgrades paid before activation, duplicate-checkout prevention and correction, welcome emails; annual photograph refresh, background customization, personal information protection, Professional Credential Intelligence; Journey approvals for ChatGPT Work. |
 
 Nothing billable, no public enrollment and no live payments are switched on
 until the founder authorizes them.
