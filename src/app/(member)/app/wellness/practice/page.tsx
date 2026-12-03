@@ -57,6 +57,7 @@ export default async function Practice() {
         <h1 className="display mt-2 text-4xl sm:text-5xl">My Counseling Practice</h1>
         <p className="mt-3 max-w-2xl text-muted">Publish your weekly availability and your own fees, then confirm or decline requests. Clients see only the name they chose; you see only your own clients. No payment is taken through The Art of Connect.</p>
         <p className="mt-3 text-sm">{me.is_verified ? <span className="chip chip-live">Verified</span> : <span className="chip">Awaiting verification</span>} <span className="ml-2 text-muted">{gate.open ? "Appointment requests are open to members." : "Appointment requests are not open to members yet; you can prepare your listing now."}</span></p>
+        <p className="mt-2 text-sm"><Link href="/app/wellness/practice/credentials" className="text-gold underline">Credentials and insurance</Link> <span className="text-muted">· each service is bookable only where your required credentials are verified and current.</span></p>
       </header>
 
       <section aria-labelledby="req" className="mt-8">

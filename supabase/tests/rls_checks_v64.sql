@@ -21,6 +21,14 @@ insert into counseling.fees (id, counselor_id, service, duration_minutes, fee_ce
   ('00000000-0000-0000-0000-00000000f6f1', '00000000-0000-0000-0000-00000000f641', 'individual', 50, 12000),
   ('00000000-0000-0000-0000-00000000f6f2', '00000000-0000-0000-0000-00000000f642', 'individual', 50, 12000);
 update public.platform_settings set value = 'false' where key in ('counseling_live', 'counseling_center_open');
+-- Directive 53: the fictional counselor holds a verified New York license and verified insurance, and the members
+-- booking below are in New York, so the credential checks in the booking path are satisfied.
+insert into counseling.provider_credentials (user_id, kind, credential_type, issuer, jurisdiction, credential_number, expires_on, status, verification_method, verification_reference)
+  values ('00000000-0000-0000-0000-00000000f641', 'license', 'LMHC', 'Fictional licensing board', 'US-NY', 'F641', current_date + 365, 'verified', 'issuing_authority_lookup', 'fictional lookup v64');
+insert into counseling.provider_insurance (user_id, carrier, policy_number, expires_on, status, verification_method, verification_reference)
+  values ('00000000-0000-0000-0000-00000000f641', 'Fictional Mutual', 'P-F641', current_date + 365, 'verified', 'primary_source_document', 'fictional certificate v64');
+insert into counseling.clients (user_id, preferred_name, jurisdiction) values
+  ('00000000-0000-0000-0000-00000000f643', 'A', 'US-NY'), ('00000000-0000-0000-0000-00000000f644', 'B', 'US-NY'), ('00000000-0000-0000-0000-00000000f645', 'S', 'US-NY');
 
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000f643';

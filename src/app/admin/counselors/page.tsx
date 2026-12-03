@@ -48,6 +48,9 @@ export default async function CounselorsPage() {
                     : a.certifications || "No certifications listed"}
                   {a.years_experience != null ? ` · ${a.years_experience} yrs` : ""}
                 </p>
+                {(a.service_codes ?? []).length > 0 && (
+                  <p className="mt-1 text-faint">Services: {a.service_codes.join(", ")} · practices in {a.practice_jurisdiction ?? "—"} · clients in {(a.client_jurisdictions ?? []).join(", ") || "—"} · credentials and reviews in <a href="/admin/compliance" className="text-gold underline">Professional Credential Intelligence</a></p>
+                )}
                 <p className="mt-1 text-faint">{(a.specialties ?? []).join(", ") || "No specialties listed"} · {a.document_paths?.length ?? 0} document(s) · applied {date(a.created_at)}</p>
               </div>
               <ActionForm action={reviewApplication} className="space-y-2">

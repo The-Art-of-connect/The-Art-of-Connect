@@ -22,6 +22,7 @@ export const ADMIN_SECTIONS: { href: string; label: string; roles: StaffRole[]; 
   { href: "/admin/launch-center", label: "Business Launch Center states", roles: ["owner", "executive"], group: "People" },
   { href: "/admin/formation-orders", label: "Formation requests", roles: ["owner", "finance"], group: "People" },
   { href: "/admin/counselors", label: "Professional applications", roles: ["owner", "executive", "admin"], group: "People" },
+  { href: "/admin/compliance", label: "Professional Credential Intelligence", roles: ["owner", "admin"], group: "People" },
   { href: "/admin/access", label: "Access & referrals", roles: ["owner", "executive", "admin"], group: "People" },
   { href: "/admin/memberships", label: "Memberships", roles: ["owner", "executive", "finance"], group: "Revenue" },
   { href: "/admin/pricing", label: "Pricing & packages", roles: ["owner", "finance"], group: "Revenue" },

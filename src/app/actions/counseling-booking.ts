@@ -27,11 +27,12 @@ export async function requestAppointment(_p: R, f: FormData): Promise<R> {
   if (!gate.canBrowse) return fail(bookingError("BOOKING_NOT_OPEN"));
   const v = z.object({
     counselor: z.uuid(), fee: z.uuid(), slot: z.iso.datetime({ offset: true }), format: z.enum(["video", "phone", "in_person"]), name: z.string().trim().min(1).max(80),
-  }).safeParse({ counselor: f.get("counselor"), fee: f.get("fee"), slot: f.get("slot"), format: f.get("format"), name: f.get("name") });
-  if (!v.success) return fail("Choose a service, a time and a format, and add the name you'd like your counselor to use.");
+    jurisdiction: z.string().regex(/^[A-Z]{2}(-[A-Z0-9]{1,3})?$/),
+  }).safeParse({ counselor: f.get("counselor"), fee: f.get("fee"), slot: f.get("slot"), format: f.get("format"), name: f.get("name"), jurisdiction: f.get("jurisdiction") });
+  if (!v.success) return fail("Choose a service, a time, a format and the state you'll be in, and add the name you'd like your counselor to use.");
   if (f.get("understand") !== "on") return fail("Please confirm you understand this is a request, not a confirmed appointment.");
   const { error } = await m.db.rpc("counseling_request_appointment", {
-    p_counselor: v.data.counselor, p_fee: v.data.fee, p_starts: v.data.slot, p_format: v.data.format, p_name: v.data.name,
+    p_counselor: v.data.counselor, p_fee: v.data.fee, p_starts: v.data.slot, p_format: v.data.format, p_name: v.data.name, p_jurisdiction: v.data.jurisdiction,
   });
   if (error) return fail(bookingError(error.message));
   refresh();

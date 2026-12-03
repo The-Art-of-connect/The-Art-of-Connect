@@ -112,10 +112,15 @@ export const BRAND_TERMS = [
   { key: "career-advancement", name: "Career Advancement", kind: "membership", aliases: ["career add-on", "career services"] },
   { key: "elite-member", name: "Elite Member", kind: "membership", note: "An active Elite Concierge membership holder. Signature orange-gold and black crown shield emblem." },
   { key: "identity-verified", name: "Identity Verified", kind: "feature", note: "The orange checkmark: identity verification only, regardless of membership level." },
+  // Directive 53 §5: provider marks, each separate from Identity Verified. Proposed names, pending founder approval.
+  { key: "license-verified", name: "License Verified", kind: "feature", note: "Proposed (directive 53), pending founder approval. A current license confirmed with the issuing authority by our team; not identity, endorsement or outcome." },
+  { key: "credential-verified", name: "Credential Verified", kind: "feature", note: "Proposed (directive 53), pending founder approval. A current certification, registration or degree confirmed by our team; not a license." },
+  { key: "experience-reviewed", name: "Experience Reviewed", kind: "feature", note: "Proposed (directive 53), pending founder approval. Training and experience reviewed for a service that needs no occupational license; not a license or credential check." },
 
   // Owner side
   { key: "owner-portal", name: "Owner Portal", kind: "portal", href: "/admin", avoid: [/\bAdmin Portal\b/] },
   { key: "journey-intelligence-center", name: "Journey Intelligence Center", kind: "portal", href: "/admin/journey" },
+  { key: "credential-intelligence", name: "Professional Credential Intelligence", kind: "portal", href: "/admin/compliance", note: "Directive 52 §7 / 53 §5 name for the Owner Portal compliance area." },
 ] as const satisfies readonly BrandTerm[];
 
 export type BrandKey = (typeof BRAND_TERMS)[number]["key"];

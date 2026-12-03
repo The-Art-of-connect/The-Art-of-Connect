@@ -78,10 +78,11 @@ export async function reviewApplication(_prev: ActionResult, form: FormData): Pr
     .from("applications")
     .update({ ...checklist, status: parsed.data.decision, reviewer_notes: parsed.data.notes || null, reviewer_id: viewer.id, reviewed_at: new Date().toISOString() })
     .eq("id", parsed.data.id)
-    .select("user_id, legal_name, license_type, certifications, specialties, professional_type")
+    .select("user_id, legal_name, license_type, certifications, specialties, professional_type, practice_jurisdiction")
     .single();
   // The database refuses approval until the credential checklist is complete.
   if (error || !app) return fail(error?.message?.match(/before approval/) ? error.message : "The review was not saved.");
+  // Credential requirements, verification and the administrative + legal review queue live in Professional Credential Intelligence.
 
   if (parsed.data.decision === "approved") {
     // Verified, but not listed until the counselor completes their profile
@@ -92,6 +93,8 @@ export async function reviewApplication(_prev: ActionResult, form: FormData): Pr
       credentials: app.license_type ?? app.certifications,
       professional_type: app.professional_type,
       specialties: app.specialties,
+      // Directive 53: the practice jurisdiction decides which rules apply at booking; only the platform sets it.
+      practice_jurisdiction: app.practice_jurisdiction,
       is_verified: true,
     });
     if (e2) return fail("Application approved, but the counselor record could not be created.");
