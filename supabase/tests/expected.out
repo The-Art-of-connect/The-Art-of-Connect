@@ -1630,3 +1630,46 @@ v67-19) Duplicate charges: checkout cannot start a second membership; a repeated
 false|true
 1
 ERROR:  permission denied for function can_start_membership_checkout
+v69-1) Choosing a profile photo records its date; a current photograph is visible to another member (expect 1|t, t|t):
+1|t
+t|t
+v69-2) Thirteen months later the photograph is withheld from other members: directory, gallery and storage (expect t|f|f, 0):
+t|f|f
+0
+v69-3) The member still sees their own expired photograph and is told it needs a refresh (expect t|f|t):
+t|f|t
+v69-4) An expired photograph never restricts membership, matchmaking or Connect (expect t|t|t|active):
+t|t|t|active
+v69-5) Background choices never restart the photograph's year: blur, then a digital background (expect t|digital|t):
+
+
+t|digital|t
+v69-6) A new photograph restarts the year and returns it to other members; members cannot set their own date (expect t, error, t, 0):
+t
+ERROR:  permission denied for table profile_photos
+t
+0
+v69-7) Enrollment: an account without a membership may store and set its own profile photograph, but not another's (expect t, error):
+t
+ERROR:  Photograph not found.
+v69-8) Digital backgrounds per membership: Free 5, Singles 8, Professional 10, Dual Society 12, Executive Private 15, Elite Concierge 20 (expect 5,8,10,12,15,20):
+5,8,10,12,15,20
+v69-9) The numbers are owner data: members cannot change them (expect no rows changed: 8):
+8
+v69-10) A Free member may save 5 digital backgrounds and no more, and can always keep the original or blur (expect 5, error, t):
+5
+ERROR:  You have saved the number of digital backgrounds included with your membership.
+
+
+t
+v69-11) Downgrade keeps every saved background; those beyond the new number are kept but not selectable (expect 7, then 7|5|f|t):
+7
+7|5|f|t
+v69-12) A processed photograph is refused while on-device processing is off; members cannot open the reminder list (expect error, error):
+ERROR:  That processed photograph cannot be used.
+ERROR:  permission denied for function photo_refresh_reminders_due
+v69-13) Reminders are off by default; with them on, the 30-day and then the 7-day reminder fall due once each (expect 0, 30, 7, 0):
+0
+30
+7
+0
