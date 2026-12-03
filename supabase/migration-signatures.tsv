@@ -103,3 +103,4 @@
 20270210000002_d53_photo_refresh_backgrounds.sql	to_regclass('public.profile_photos') is not null and to_regclass('public.photo_background_limits') is not null
 20270210000003_d53_personal_information_protection.sql	to_regclass('public.privacy_refusals') is not null
 20270210000004_d53_professional_credential_intelligence.sql	to_regclass('counseling.provider_credentials') is not null
+20270210000005_social_event_link_check_fix.sql	exists (select 1 from pg_constraint where conname = 'social_events_url_check' and pg_get_constraintdef(oid) like '%char_length%')

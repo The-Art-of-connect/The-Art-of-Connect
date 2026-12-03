@@ -1863,3 +1863,5 @@ ERROR:  Documents must be in your own secure folder
 v71-33) Switches remain off and provider prices stay unpublished (expect f|f|f|f, 0):
 f|f|f|f
 0
+v72-1) An event link is accepted when it is https and refused otherwise (expect ok|refused|refused):
+ok|refused|refused
