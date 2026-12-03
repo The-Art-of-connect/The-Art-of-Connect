@@ -1630,3 +1630,111 @@ v67-19) Duplicate charges: checkout cannot start a second membership; a repeated
 false|true
 1
 ERROR:  permission denied for function can_start_membership_checkout
+v71-1) Launch switches and credential uploads stay off (expect f|f|f|f):
+f|f|f|f
+v71-2) Requirements by profession, service code and jurisdiction; unknown service or jurisdiction goes to review (expect dietitian_services:US-NY:review, individual:US-NY:licensed:t, individual:ZZ-QQ:review, life_coaching:US-NY:experience_based:f, made_up:US-NY:review, tax_preparation:US-NY:conditional:f):
+dietitian_services:US-NY:review, individual:US-NY:licensed:t, individual:ZZ-QQ:review, life_coaching:US-NY:experience_based:f, made_up:US-NY:review, tax_preparation:US-NY:conditional:f
+v71-3) Every seeded rule is marked as needing legal review (expect 0):
+0
+v71-4) A coach title does not avoid the clinical requirement (expect licensed):
+licensed
+v71-5) Renaming a service keeps its check; its code cannot change (expect licensed, then error):
+licensed
+ERROR:  Service codes are permanent; change the display name instead
+v71-6) The active rule version is frozen; a new draft version is edited and activated (expect error, then 1, review|experience_based, 2:retired:active):
+ERROR:  Active and retired rule versions are frozen; start a new draft version to change the rules
+1
+review|experience_based
+2:retired:active
+v71-7) A member cannot edit the rules registry or rename a service (expect error, 0):
+ERROR:  Only the owner edits the credential rules registry
+0
+v71-8) A provider cannot self-verify a credential (expect error, then submitted, then two errors):
+ERROR:  Only an independent reviewer can verify credentials
+submitted
+ERROR:  Only an independent reviewer can verify credentials
+ERROR:  Only an independent reviewer can verify credentials
+v71-9) Another provider cannot read it (expect 0):
+0
+v71-10) An admin verifies only with method and lookup reference, and is recorded as the verifier (expect error, then verified|t|t):
+ERROR:  Record how the credential was verified (method and lookup reference) before marking it verified
+verified|t|t
+v71-11) An admin cannot verify their own credential (expect error):
+ERROR:  Only an independent reviewer can verify credentials
+v71-12) Submission requires signed professional agreements; a draft can be saved (expect error, then draft):
+ERROR:  AGREEMENTS_REQUIRED: sign every required professional agreement before submitting
+draft
+v71-13) The applicant cannot record their own verification checklist (expect error):
+ERROR:  Only an independent reviewer records verification
+v71-14) Agreements still in draft cannot be signed, so submission stays blocked (expect error, error):
+ERROR:  The privacy-policy is not yet in effect and cannot be accepted
+ERROR:  AGREEMENTS_REQUIRED: sign every required professional agreement before submitting
+v71-15) After signing every required agreement, the application is submitted and the uncertain service is queued for review (expect 8, submitted|t, dietitian_services:US-NY:pending_admin_review):
+8
+submitted|t
+dietitian_services:US-NY:pending_admin_review
+v71-16) Once submitted, the applicant cannot change it (expect 0):
+0
+v71-17) A provider is not activated before administrative approval (expect error):
+ERROR:  A provider is activated only after administrative approval of their application
+v71-18) Approval waits for the administrative and legal review items (expect error):
+ERROR:  Finish the administrative and legal review items before approval
+v71-19) Admin review passes it to legal review; only the owner closes it, and only with a recorded legal review (expect pending_legal_review, error, error, approved):
+pending_legal_review
+ERROR:  Only the owner records the final decision after legal review
+ERROR:  Record the qualified legal review before approving
+approved
+v71-20) With every requirement met the admin approves, then activates the provider (expect approved, t|t):
+approved
+t|t
+v71-21) The provider cannot change their own profession or practice jurisdiction (expect error):
+ERROR:  Only the platform can change a provider's profession or practice jurisdiction
+v71-22) Separate marks: license verified, credential not, experience review not (expect t|f|f):
+t|f|f
+v71-23) A New York client books the verified provider, even under a renamed service label (expect t|US-NY):
+t
+US-NY
+v71-24) Blocked: no license in the client's state, unknown jurisdiction, unverified license (expect CREDENTIAL_MISSING, CREDENTIAL_REVIEW_REQUIRED, CREDENTIAL_UNVERIFIED):
+ERROR:  CREDENTIAL_MISSING
+    values (p_counselor, me, p_starts, p_starts + make_interval(mins => f.duration_minutes), p_format, 'requested', f.id, f.fee_cents, jur)
+    returning id"
+ERROR:  CREDENTIAL_REVIEW_REQUIRED
+    values (p_counselor, me, p_starts, p_starts + make_interval(mins => f.duration_minutes), p_format, 'requested', f.id, f.fee_cents, jur)
+    returning id"
+ERROR:  CREDENTIAL_UNVERIFIED
+    values (p_counselor, me, p_starts, p_starts + make_interval(mins => f.duration_minutes), p_format, 'requested', f.id, f.fee_cents, jur)
+    returning id"
+v71-25) A client who gives no location cannot book (expect CLIENT_JURISDICTION_REQUIRED):
+ERROR:  CLIENT_JURISDICTION_REQUIRED
+    values (p_counselor, me, p_starts, p_starts + make_interval(mins => f.duration_minutes), p_format, 'requested', f.id, f.fee_cents, jur)
+    returning id"
+v71-26) Members cannot run the expiry check (expect error):
+ERROR:  permission denied for function credential_expiry_tick
+v71-27) The scheduled check marks the lapsed license, queues insurance reminders (60 and 30 days) and alerts the owner (expect 1|0|2, expired, 1, t):
+1|0|2
+expired
+1
+t
+v71-28) Running it again sends nothing twice (expect 0|0|0):
+0|0|0
+v71-29) Bookings with the expired license are blocked and the license mark is gone (expect CREDENTIAL_EXPIRED, f):
+ERROR:  CREDENTIAL_EXPIRED
+    values (p_counselor, me, p_starts, p_starts + make_interval(mins => f.duration_minutes), p_format, 'requested', f.id, f.fee_cents, jur)
+    returning id"
+f
+v71-30) Uploads while credential_uploads_open is off: a real provider is refused; a test account may upload into its own folder, documents only (expect error, 1, error, error):
+ERROR:  new row violates row-level security policy for table "objects"
+1
+ERROR:  new row violates row-level security policy for table "objects"
+ERROR:  new row violates row-level security policy for table "objects"
+v71-31) Stored documents: other providers and real accounts read none; the uploader and admins read them; the bucket is private (expect 0, 0, 1, 1, f):
+0
+0
+1
+1
+f
+v71-32) A provider cannot attach a document from someone else's folder (expect error):
+ERROR:  Documents must be in your own secure folder
+v71-33) Switches remain off and provider prices stay unpublished (expect f|f|f|f, 0):
+f|f|f|f
+0
