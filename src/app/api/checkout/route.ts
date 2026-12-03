@@ -76,6 +76,11 @@ export async function POST(request: NextRequest) {
     const held = createAdminClient();
     const { data: mayStart } = held ? await held.rpc("can_start_membership_checkout", { p: viewer.id }) : { data: false };
     if (mayStart !== true) return NextResponse.json({ error: "You already have a membership. Use Change membership to add or adjust it; you are never billed twice for the same experience." }, { status: 409 });
+    // Directive 53 §2: a current photograph is required at enrollment (the enrollment page shows the same step). An
+    // expired photograph never affects an existing membership; this applies only to starting one.
+    const self = await createClient();
+    const { data: photo } = self ? await self.rpc("my_profile_photo") : { data: null };
+    if (!(photo as { current?: boolean } | null)?.current) return NextResponse.json({ error: "Please add a current photograph of yourself before enrolling. You can do this on My Story.", photoRequired: true }, { status: 409 });
     const promo = parsed.data.promo ? await checkPromotion(parsed.data.promo) : null;
     const q = quote(catalogue, selection, promo);
     if (!q.priced || !q.pkg || q.recurringTotal == null) return NextResponse.json({ error: "This membership is not available yet." }, { status: 409 });
