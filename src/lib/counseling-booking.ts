@@ -3,6 +3,7 @@ import { getLaunchState } from "@/lib/launch";
 import { createClient } from "@/lib/supabase/server";
 import { isInsidePreview, isStaff, type Viewer } from "@/lib/auth";
 import { isQaAccount } from "@/lib/qa-access";
+import { credentialGapMessage } from "@/lib/credential-rules";
 
 /**
  * Counseling appointment booking (directive 51, clarification 4). Clinical services stay restricted before launch: members
@@ -49,6 +50,8 @@ export const dayKey = (iso: string, tz: string | null | undefined) =>
 /** Plain-language messages for the database's booking refusals. */
 export function bookingError(message: string | undefined): string {
   const m = message ?? "";
+  const credential = credentialGapMessage(m);
+  if (credential) return credential;
   if (m.includes("BOOKING_NOT_OPEN")) return "Appointment requests are not open yet. Clinical services open after legal, licensing and privacy review.";
   if (m.includes("FICTIONAL_ONLY")) return "Before launch, testing is limited to fictional counselors. This counselor is a real professional.";
   if (m.includes("SLOT_UNAVAILABLE") || m.includes("SLOT_TAKEN")) return "That time was just taken or is no longer available. Please choose another time.";

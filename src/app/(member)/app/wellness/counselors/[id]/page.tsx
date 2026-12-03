@@ -6,6 +6,8 @@ import { FEE_FORMAT_LABEL, SERVICE_LABEL, WEEKDAYS, bookingGate, dayKey, usd, wh
 import { MemberForm } from "@/components/MemberForm";
 import { NotOpenYet, TestingNotice } from "@/components/CounselingBooking";
 import { requestAppointment } from "@/app/actions/counseling-booking";
+import { US_JURISDICTIONS } from "@/lib/credential-rules";
+import { PROVIDER_MARKS, type ProviderMarks } from "@/lib/provider-marks";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Request a counseling appointment" };
@@ -29,8 +31,10 @@ export default async function Counselor({ params, searchParams }: { params: Prom
     c.from("fees").select("id, service, service_label, format, duration_minutes, fee_cents, notes").eq("counselor_id", id).order("fee_cents"),
     c.from("availability").select("weekday, start_time, end_time, timezone").eq("counselor_id", id).order("weekday").order("start_time"),
     db.rpc("counseling_booking_status", { p_counselor: id }),
-    c.from("clients").select("preferred_name").eq("user_id", viewer.id).maybeSingle(),
+    c.from("clients").select("preferred_name, jurisdiction").eq("user_id", viewer.id).maybeSingle(),
   ]);
+  const { data: markRows } = await db.rpc("provider_marks", { p_ids: [id] });
+  const marks = ((markRows ?? []) as ProviderMarks[])[0];
   const fees = (feeRows ?? []) as Fee[];
   const tz = avail?.[0]?.timezone ?? null;
   const feeParam = (await searchParams).fee;
@@ -54,6 +58,11 @@ export default async function Counselor({ params, searchParams }: { params: Prom
           <p className="eyebrow">Verified counselor</p>
           <h1 id="who" className="display mt-2 text-4xl">{x.professional_name}</h1>
           {x.credentials && <p className="mt-1 text-muted">{x.credentials}</p>}
+          {marks && PROVIDER_MARKS.some((m) => marks[m.field]) && (
+            <ul className="mt-3 flex flex-wrap gap-2" aria-label="What our team verified">
+              {PROVIDER_MARKS.filter((m) => marks[m.field]).map((m) => <li key={m.field} className="chip" title={m.meaning}>{m.label}</li>)}
+            </ul>
+          )}
           {x.bio && <p className="mt-4 whitespace-pre-line text-sm">{x.bio}</p>}
           <dl className="mt-4 space-y-1.5 text-sm">
             {x.specialties?.length > 0 && <div><dt className="inline font-semibold">Specialties: </dt><dd className="inline text-muted">{x.specialties.join(", ")}</dd></div>}
@@ -111,6 +120,13 @@ export default async function Counselor({ params, searchParams }: { params: Prom
                   </label>
                   <label className="block text-sm"><span className="font-semibold">How you&apos;d like to meet</span>
                     <select name="format" required className="field mt-1">{formats.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+                  </label>
+                  <label className="block text-sm"><span className="font-semibold">Where you&apos;ll be during the session</span>
+                    <select name="jurisdiction" required className="field mt-1" defaultValue={client?.jurisdiction ?? ""}>
+                      <option value="" disabled>Choose your state</option>
+                      {US_JURISDICTIONS.map((j) => <option key={j} value={j}>{j.slice(3)}</option>)}
+                    </select>
+                    <span className="mt-1 block text-xs text-muted">Counselors may serve only clients in places where they are authorized to practice.</span>
                   </label>
                   <label className="block text-sm"><span className="font-semibold">Name your counselor will see</span>
                     <input name="name" required maxLength={80} defaultValue={client?.preferred_name ?? viewer.displayName ?? ""} className="field mt-1" autoComplete="nickname" />

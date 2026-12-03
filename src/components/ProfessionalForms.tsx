@@ -2,6 +2,7 @@
 import { useActionState, useState } from "react";
 import { Turnstile, useTurnstileReady } from "@/components/Turnstile";
 import { LEGAL_TITLES, PROFESSIONAL_DOCS } from "@/lib/legal-requirements";
+import { SERVICE_CATALOG, US_JURISDICTIONS } from "@/lib/credential-rules";
 import { submitProfessionalApplication, submitProfessionalInterest, type ProState } from "@/app/actions/professionals";
 
 const TYPES = [
@@ -111,9 +112,29 @@ export function ProfessionalApplicationForm() {
         <label><Label>Website</Label><input name="website" type="url" className="field" placeholder="https://" /></label>
       </div>
       <label className="block"><Label>Specializations (comma separated)</Label><input name="specialties" className="field" /></label>
+      <fieldset>
+        <legend><Label>Services you would offer *</Label></legend>
+        <p className="mb-2 text-xs text-faint">Each service is checked separately against the rules for every place you serve. Your title alone never decides what you may offer.</p>
+        <div className="grid gap-1.5 text-sm sm:grid-cols-2">
+          {SERVICE_CATALOG.map((s) => <label key={s.code} className="flex items-center gap-2"><input type="checkbox" name="services" value={s.code} className="accent-[var(--champagne)]" /> {s.name}</label>)}
+        </div>
+      </fieldset>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label><Label>Where you practice *</Label>
+          <select name="practiceJurisdiction" required className="field" defaultValue="">
+            <option value="" disabled>Choose a state</option>
+            {US_JURISDICTIONS.map((j) => <option key={j} value={j}>{j.slice(3)}</option>)}
+          </select>
+        </label>
+        <label><Label>Where your clients are * (hold Ctrl or ⌘ to choose several)</Label>
+          <select name="clientJurisdictions" multiple required className="field !min-h-[120px]">
+            {US_JURISDICTIONS.map((j) => <option key={j} value={j}>{j.slice(3)}</option>)}
+          </select>
+        </label>
+      </div>
       <ExperiencePicker />
       <label className="flex items-start gap-3 text-sm">
-        <input type="checkbox" name="agree" required className="mt-1 h-4 w-4 accent-[var(--champagne)]" />
+        <input type="checkbox" name="agree" className="mt-1 h-4 w-4 accent-[var(--champagne)]" />
         <span>
           I have read and agree to the{" "}
           {PROFESSIONAL_DOCS.map((slug, i) => (
@@ -127,7 +148,11 @@ export function ProfessionalApplicationForm() {
       </label>
       <Turnstile action="pro_application" resetSignal={state} onReady={setVerified} />
       {state && !state.ok && <p className="text-sm text-danger" role="alert">{state.message}</p>}
-      <button className="btn btn-gold w-full sm:w-auto" disabled={pending || !verified}>{pending ? "Submitting…" : verified ? "Submit application" : "Verifying…"}</button>
+      <div className="flex flex-wrap gap-3">
+        <button name="intent" value="submit" className="btn btn-gold w-full sm:w-auto" disabled={pending || !verified}>{pending ? "Submitting…" : verified ? "Sign and submit application" : "Verifying…"}</button>
+        <button name="intent" value="draft" className="btn btn-ghost w-full sm:w-auto" disabled={pending || !verified}>Save as draft</button>
+      </div>
+      <p className="text-xs text-faint">Nothing is prechecked. Your agreements are signed only when you check the box and submit. Credentials are verified independently with issuing authorities; approval comes before any listing or payment.</p>
     </form>
   );
 }
