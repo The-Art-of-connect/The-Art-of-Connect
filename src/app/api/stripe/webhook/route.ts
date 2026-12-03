@@ -9,6 +9,7 @@ import { recordVerification } from "@/lib/identity";
 import { invoiceForPaymentIntent, paymentIntentForInvoice } from "@/lib/billing";
 import { ownerAlertAddress, sendEmail } from "@/lib/email";
 import { templates, type EmailContent } from "@/lib/email-templates";
+import { PENDING_UPGRADE_KEY, decodePendingUpgrade, promotedMetadata } from "@/lib/membership-change";
 
 const ALL = ["business", "counseling", "relationships"] as const;
 const LABEL: Record<string, string> = { business: "In Business", counseling: "In Life", relationships: "In Love" };
@@ -45,15 +46,28 @@ export async function POST(request: NextRequest) {
    * never journals, assessments or other private content. Failures never
    * block the webhook; the Stripe event id prevents duplicate sends.
    */
-  const notify = async (userId: string | null | undefined, build: (name: string | null) => EmailContent, category: "membership" | "billing") => {
+  const notify = async (
+    userId: string | null | undefined, build: (name: string | null) => EmailContent, category: "membership" | "billing",
+    template: string, key = `${event.id}:${category}`,
+  ) => {
     if (!userId) return;
     try {
+      // Directive 53 F4: one delivery per key. A key already sent is never sent again (webhook retries, races).
+      const { data: prior } = await db.from("email_deliveries").select("status").eq("idempotency_key", key).maybeSingle();
+      if (prior?.status === "sent") return;
       const [{ data: u }, { data: prof }] = await Promise.all([
         db.auth.admin.getUserById(userId),
         db.from("profiles").select("display_name").eq("id", userId).maybeSingle(),
       ]);
       const email = u?.user?.email;
-      if (email) await sendEmail(email, build((prof?.display_name as string | null) ?? null), { category, idempotencyKey: `${event.id}:${category}` });
+      if (!email) return;
+      const result = await sendEmail(email, build((prof?.display_name as string | null) ?? null), { category, idempotencyKey: key });
+      // The delivery record: account, category, template and the provider's result. Never the message itself.
+      await db.from("email_deliveries").upsert({
+        user_id: userId, category, template, idempotency_key: key,
+        status: result.ok ? "sent" : result.skipped ? "skipped" : "failed",
+        provider_message_id: result.id ?? null, detail: (result.skipped ?? result.error ?? null)?.slice(0, 300) ?? null,
+      }, { onConflict: "idempotency_key" });
     } catch {
       /* email is best-effort */
     }
@@ -66,18 +80,72 @@ export async function POST(request: NextRequest) {
     }
   };
 
+  /**
+   * Directive 53 F3: a second membership subscription for a member who already holds one is an error. It is cancelled
+   * at once and every payment on it refunded in full — a billing correction, not a discretionary refund. Idempotent.
+   */
+  const correctDuplicate = async (sub: Stripe.Subscription, userId: string, keep: string) => {
+    const { error: dup } = await db.from("billing_corrections").insert({
+      user_id: userId, kind: "duplicate_subscription", stripe_subscription_id: sub.id, kept_subscription_id: keep,
+      detail: "Second membership subscription cancelled automatically; payments refunded in full.",
+    });
+    const first = !dup;
+    if (!["canceled", "incomplete_expired"].includes(sub.status)) await stripe.subscriptions.cancel(sub.id, { prorate: false }).catch(() => null);
+    await refundDuplicatePayments(sub.id);
+    if (first) await alertOwner("A duplicate membership was corrected", "A member was charged for a second membership. It was cancelled automatically and the charge refunded in full (billing correction).", "/admin/revenue");
+  };
+  const refundDuplicatePayments = async (subscriptionId: string) => {
+    const invoices = await stripe.invoices.list({ subscription: subscriptionId, status: "paid", limit: 10 }).catch(() => null);
+    let refunded = 0;
+    let lastRefund: string | null = null;
+    for (const inv of invoices?.data ?? []) {
+      if (!inv.amount_paid) continue;
+      const pi = await paymentIntentForInvoice(stripe, inv.id!);
+      if (!pi) continue;
+      const r = await stripe.refunds.create(
+        { payment_intent: pi, metadata: { reason: "duplicate_subscription_correction", subscription: subscriptionId } },
+        { idempotencyKey: `duplicate-correction-${inv.id}` },
+      ).catch(() => null);
+      if (r) { refunded += r.amount; lastRefund = r.id; }
+    }
+    if (lastRefund) await db.from("billing_corrections").update({ refunded_cents: refunded, stripe_refund_id: lastRefund }).eq("stripe_subscription_id", subscriptionId);
+    else if (invoices?.data.some((i) => i.amount_paid)) await db.from("billing_corrections").update({ status: "needs_review" }).eq("stripe_subscription_id", subscriptionId);
+  };
+
+  /** Directive 53 F1: a downgrade scheduled for the next renewal, shown to the member until it takes effect. */
+  const scheduledChange = async (sub: Stripe.Subscription) => {
+    const id = typeof sub.schedule === "string" ? sub.schedule : sub.schedule?.id;
+    if (!id) return null;
+    const schedule = await stripe.subscriptionSchedules.retrieve(id).catch(() => null);
+    if (!schedule || !["active", "not_started"].includes(schedule.status)) return null;
+    const now = Math.floor(Date.now() / 1000);
+    const next = schedule.phases.find((ph) => ph.start_date > now);
+    if (!next?.metadata?.tier_slug) return null;
+    return {
+      tier_slug: next.metadata.tier_slug, tier_name: next.metadata.tier_name ?? null,
+      amount_cents: Number(next.metadata.amount_cents) || null, interval: next.metadata.interval === "year" ? "year" : "month",
+      effective_at: new Date(next.start_date * 1000).toISOString(),
+    };
+  };
+
   const syncSubscription = async (subscription: Stripe.Subscription) => {
     const sub = await stripe.subscriptions.retrieve(subscription.id, { expand: ["items.data.price.product"] });
     const m = sub.metadata;
     const userId = m.user_id;
     if (!userId) return;
+    if (m.kind !== "professional" && ["active", "trialing", "past_due", "incomplete"].includes(sub.status)) {
+      const { data: keep } = await db.rpc("duplicate_membership_of", { p: userId, p_subscription: sub.id });
+      if (typeof keep === "string" && keep) {
+        await correctDuplicate(sub, userId, keep);
+        return;
+      }
+    }
     const item = sub.items.data.find((i) => (i.price.product as Stripe.Product)?.metadata?.role === "membership") ?? sub.items.data[0];
     const periodEnd = (sub as any).current_period_end ?? item?.current_period_end;
     const experiences = (m.experiences ?? "").split(",").filter((e): e is (typeof ALL)[number] => (ALL as readonly string[]).includes(e));
     const status = sub.status === "unpaid" || sub.status === "incomplete_expired" ? "canceled" : sub.status;
     // Membership access v2: paid access while active or on an active trial. A failed payment (past due / unpaid) pauses
-    // paid features until the account is current; The Art of Becoming is free and never paused.
-    const entitled = ["active", "trialing"].includes(sub.status);
+    // paid features until the account is current; The Art of Becoming is free and never paused (see access below).
     const couples = m.couples === "1";
 
     await db.from("subscriptions").upsert(
@@ -101,6 +169,7 @@ export async function POST(request: NextRequest) {
         current_period_end: periodEnd ? new Date(periodEnd * 1000).toISOString() : null,
         cancel_at_period_end: sub.cancel_at_period_end,
         trial_end: sub.trial_end ? new Date(sub.trial_end * 1000).toISOString() : null,
+        scheduled_change: await scheduledChange(sub),
       },
       { onConflict: "stripe_subscription_id" },
     );
@@ -118,13 +187,30 @@ export async function POST(request: NextRequest) {
       }, { onConflict: "user_id" });
     }
 
-    // Grant exactly the experiences in the membership; remove any dropped
-    // ones that came from a subscription (owner grants are left alone).
+    // Grant exactly the experiences of the member's current paid memberships; remove any that no membership covers any
+    // more (owner grants are left alone). Computed across all of the member's memberships, so ending one (for example a
+    // corrected duplicate) never removes access another still pays for.
+    const { data: held } = await db.from("subscriptions").select("experiences").eq("user_id", userId).eq("kind", "member").in("status", ["active", "trialing"]);
+    const covered = new Set((held ?? []).flatMap((r) => (r.experiences as string[] | null) ?? []));
     for (const exp of ALL) {
-      if (entitled && experiences.includes(exp)) {
+      if (covered.has(exp)) {
         await db.from("experience_access").upsert({ user_id: userId, experience: exp, status: "active", source: "subscription" });
       } else {
         await db.from("experience_access").update({ status: "revoked" }).eq("user_id", userId).eq("experience", exp).eq("source", "subscription");
+      }
+    }
+    // Directive 53 F4: one welcome, after the first successful activation — at checkout, after a recovered first
+    // payment, or at the start of a trial. The database claim makes it exactly once.
+    if (["active", "trialing"].includes(sub.status)) {
+      const { data: first } = await db.rpc("claim_membership_welcome", { p_subscription: sub.id });
+      if (first === true) {
+        const amount = item?.price.unit_amount ?? Number(m.amount_cents) ?? 0;
+        const interval = m.interval === "year" ? "year" : "month";
+        if (sub.status === "trialing" && sub.trial_end) {
+          await notify(userId, (name) => templates.trialStarted({ name, tierName: m.tier_name || "membership", amount, currency: sub.currency, interval, firstCharge: day(sub.trial_end) ?? "the end of your trial" }), "membership", "trial_started", `welcome:${sub.id}`);
+        } else {
+          await notify(userId, (name) => templates.membershipConfirmed({ name, tierName: m.tier_name || "membership", experiences: experiences.map((e) => LABEL[e] ?? e), amount, currency: sub.currency, interval }), "membership", "membership_confirmed", `welcome:${sub.id}`);
+        }
       }
     }
     // Directive 52 §2: Couples is individual. A partner never inherits access from this membership; any access granted
@@ -146,30 +232,15 @@ export async function POST(request: NextRequest) {
       await syncSubscription(s);
       const m = s.metadata ?? {};
       if (m.kind === "professional") break;
-      if (event.type === "customer.subscription.created" && s.status === "trialing" && s.trial_end) {
-        const amount = s.items.data[0]?.price?.unit_amount ?? Number(m.amount_cents) ?? 0;
-        await notify(m.user_id, (name) => templates.trialStarted({ name, tierName: m.tier_name || "membership", amount, currency: s.currency, interval: m.interval === "year" ? "year" : "month", firstCharge: day(s.trial_end) ?? "the end of your trial" }), "membership");
-      } else if (event.type === "customer.subscription.created" && s.status === "active") {
-        const amount = s.items.data[0]?.price?.unit_amount ?? Number(m.amount_cents) ?? 0;
-        await notify(
-          m.user_id,
-          (name) =>
-            templates.membershipConfirmed({
-              name,
-              tierName: m.tier_name || "membership",
-              experiences: (m.experiences ?? "").split(",").filter(Boolean).map((e) => LABEL[e] ?? e),
-              amount,
-              currency: s.currency,
-              interval: m.interval === "year" ? "year" : "month",
-            }),
-          "membership",
-        );
-      }
+      // The welcome email is sent from syncSubscription after the first successful activation (directive 53 F4).
+      // A corrected duplicate membership sends no cancellation notice (the member's real membership continues).
+      const { data: corrected } = await db.from("billing_corrections").select("id").eq("stripe_subscription_id", s.id).maybeSingle();
+      if (corrected) break;
       const prev = (event.data as { previous_attributes?: Partial<Stripe.Subscription> }).previous_attributes;
       const scheduledCancel = event.type === "customer.subscription.updated" && s.cancel_at_period_end && prev?.cancel_at_period_end === false;
       if (event.type === "customer.subscription.deleted" || scheduledCancel) {
         const end = scheduledCancel ? day((s as any).current_period_end ?? s.items.data[0]?.current_period_end) : null;
-        await notify(m.user_id, (name) => templates.membershipCanceled({ name, endDate: end }), "membership");
+        await notify(m.user_id, (name) => templates.membershipCanceled({ name, endDate: end }), "membership", scheduledCancel ? "cancellation_scheduled" : "membership_ended");
       }
       break;
     }
@@ -179,7 +250,7 @@ export async function POST(request: NextRequest) {
       const m = s.metadata ?? {};
       if (m.kind !== "professional" && !s.cancel_at_period_end && s.trial_end) {
         const amount = s.items.data[0]?.price?.unit_amount ?? Number(m.amount_cents) ?? 0;
-        await notify(m.user_id, (name) => templates.trialEnding({ name, tierName: m.tier_name || "membership", amount, currency: s.currency, interval: m.interval === "year" ? "year" : "month", firstCharge: day(s.trial_end) ?? "soon" }), "membership");
+        await notify(m.user_id, (name) => templates.trialEnding({ name, tierName: m.tier_name || "membership", amount, currency: s.currency, interval: m.interval === "year" ? "year" : "month", firstCharge: day(s.trial_end) ?? "soon" }), "membership", "trial_ending");
       }
       break;
     }
@@ -187,9 +258,11 @@ export async function POST(request: NextRequest) {
       // An abandoned checkout releases its trial reservation.
       const cs = event.data.object;
       if (cs.metadata?.trial === "1") await db.from("membership_trials").delete().eq("checkout_session", cs.id).eq("status", "pending");
+      await db.rpc("finish_membership_checkout", { p_session: cs.id, p_status: "expired" });
       break;
     }
     case "checkout.session.completed": {
+      await db.rpc("finish_membership_checkout", { p_session: event.data.object.id, p_status: "completed" });
       const code = event.data.object.metadata?.promo;
       if (code) {
         const { data: p } = await db.from("promotions").select("id, redemption_count").eq("code", code).maybeSingle();
@@ -231,10 +304,22 @@ export async function POST(request: NextRequest) {
         { onConflict: "stripe_payment_intent_id" },
       );
       if (event.type === "invoice.paid" && inv.amount_paid > 0) {
-        await notify(sub?.user_id, (name) => templates.paymentReceipt({ name, amount: inv.amount_paid, currency: inv.currency, date: day(inv.status_transitions?.paid_at ?? inv.created) ?? "today" }), "billing");
+        await notify(sub?.user_id, (name) => templates.paymentReceipt({ name, amount: inv.amount_paid, currency: inv.currency, date: day(inv.status_transitions?.paid_at ?? inv.created) ?? "today" }), "billing", "payment_receipt");
+      }
+      if (event.type === "invoice.paid" && subId) {
+        // Directive 53 F3: a payment on a corrected duplicate membership is refunded in full.
+        const { data: corrected } = await db.from("billing_corrections").select("id").eq("stripe_subscription_id", subId).maybeSingle();
+        if (corrected) await refundDuplicatePayments(subId);
+        // Directive 53 F2: an upgrade paid after an initial failure (Stripe applied the pending update): the upgraded
+        // privileges start now that payment has succeeded.
+        if (inv.billing_reason === "subscription_update" && !corrected) {
+          const live = await stripe.subscriptions.retrieve(subId).catch(() => null);
+          const pending = decodePendingUpgrade(live?.metadata?.[PENDING_UPGRADE_KEY]);
+          if (live && pending && !live.pending_update) await stripe.subscriptions.update(subId, { metadata: promotedMetadata(pending) });
+        }
       }
       if (event.type === "invoice.payment_failed") {
-        await notify(sub?.user_id, (name) => templates.paymentFailed({ name, amount: inv.amount_due, currency: inv.currency }), "billing");
+        await notify(sub?.user_id, (name) => templates.paymentFailed({ name, amount: inv.amount_due, currency: inv.currency }), "billing", "payment_failed");
         await alertOwner("A membership payment failed", "A member’s payment did not go through. Stripe will retry automatically.", "/admin/revenue");
       }
       break;
@@ -260,7 +345,7 @@ export async function POST(request: NextRequest) {
         }
         const prevRefunded = (event.data as { previous_attributes?: { amount_refunded?: number } }).previous_attributes?.amount_refunded ?? 0;
         const thisRefund = charge.amount_refunded - prevRefunded;
-        if (thisRefund > 0) await notify(hit?.[0]?.user_id as string | undefined, (name) => templates.refundIssued({ name, amount: thisRefund, currency: charge.currency }), "billing");
+        if (thisRefund > 0) await notify(hit?.[0]?.user_id as string | undefined, (name) => templates.refundIssued({ name, amount: thisRefund, currency: charge.currency }), "billing", "refund_issued");
       }
       break;
     }

@@ -33,7 +33,7 @@ export default async function MyMembershipPage({ searchParams }: { searchParams:
   const [{ data: sub }, catalogue, launch] = await Promise.all([
     supabase
       .from("subscriptions")
-      .select("tier_slug, tier_name, experiences, billing_interval, amount_cents, couples_upgrade, addons, status, current_period_end, cancel_at_period_end, trial_end")
+      .select("tier_slug, tier_name, experiences, billing_interval, amount_cents, couples_upgrade, addons, status, current_period_end, cancel_at_period_end, trial_end, scheduled_change")
       .eq("user_id", viewer.id)
       .eq("kind", "member")
       .order("created_at", { ascending: false })
@@ -90,6 +90,17 @@ export default async function MyMembershipPage({ searchParams }: { searchParams:
             : `Then ${formatMoney(sub.amount_cents, catalogue.currency)} ${sub.billing_interval === "year" ? "per year" : "per month"} is charged to your card on file, and every ${sub.billing_interval === "year" ? "year" : "month"} after. Cancel any time before then and you won’t be charged.`}</p>
         </div>
       )}
+      {(() => {
+        // Directive 53 F1: a downgrade takes effect at the next renewal; everything already paid for continues until then.
+        const sc = sub.scheduled_change as { tier_name?: string | null; amount_cents?: number | null; interval?: string; effective_at?: string } | null;
+        if (!sc?.effective_at || sub.cancel_at_period_end) return null;
+        return (
+          <div className="mt-5 rounded-2xl border border-gold/40 bg-gold/5 p-5 text-sm">
+            <p className="font-semibold">Scheduled change: {sc.tier_name ?? "your new membership"} from {new Date(sc.effective_at).toLocaleDateString("en-US", { dateStyle: "long" })}.</p>
+            <p className="mt-1 text-muted">Everything in {sub.tier_name} continues until then. It then renews at {formatMoney(sc.amount_cents ?? null, catalogue.currency)} {sc.interval === "year" ? "per year" : "per month"}. To keep your current membership, choose it again below.</p>
+          </div>
+        );
+      })()}
       <CancelMembership cancelling={sub.cancel_at_period_end} trialEnd={sub.status === "trialing" && sub.trial_end ? new Date(sub.trial_end).toLocaleDateString("en-US", { dateStyle: "long" }) : null} />
       <div className="mt-3"><UpdateCard label="Update card on file" /></div>
       {allAccess ? (

@@ -156,6 +156,29 @@ export async function POST(request: NextRequest) {
     metadata = { ...metadata, kind: "professional", tier_slug: pkg.slug, tier_name: pkg.name, experiences: "", interval, couples: "0", addons: "", amount_cents: String(amount), monthly_equivalent_cents: String(interval === "year" ? Math.round(amount / 12) : amount), promo: "" };
   }
 
+  // Directive 53 F3: one membership checkout at a time. The database serializes this member's checkouts, refuses when a
+  // membership already exists, and returns earlier unfinished checkouts, which are expired here before the new one opens.
+  let claim: string | null = null;
+  const db = createAdminClient();
+  if (parsed.data.kind === "member") {
+    const { data: c } = db ? await db.rpc("claim_membership_checkout", { p: viewer.id }) : { data: null };
+    const claimed = c as { ok?: boolean; claim?: string; supersede?: string[] } | null;
+    if (!claimed?.ok || !claimed.claim) return NextResponse.json({ error: "You already have a membership. Use Change membership to add or adjust it; you are never billed twice for the same experience." }, { status: 409 });
+    claim = claimed.claim;
+    for (const old of claimed.supersede ?? []) {
+      const expired = await stripe.checkout.sessions.expire(old).then(() => true).catch(async () => {
+        // Already finished: if it was paid, this member's membership is on its way — never open a second checkout.
+        const prior = await stripe.checkout.sessions.retrieve(old).catch(() => null);
+        return prior?.status !== "complete";
+      });
+      if (!expired) {
+        await db!.rpc("release_membership_checkout", { p_claim: claim });
+        return NextResponse.json({ error: "Your earlier checkout has just completed. Your membership is being activated; you are never billed twice." }, { status: 409 });
+      }
+    }
+    metadata = { ...metadata, checkout_claim: claim };
+  }
+
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
     line_items: lineItems,
@@ -174,12 +197,24 @@ export async function POST(request: NextRequest) {
     // Directive 36: after an authorized purchase, return to the feature the member chose (member pages only).
     success_url: `${env.siteUrl}${returnPath(request.cookies.get("aoc_return")?.value)}?welcome=1`,
     cancel_url: `${env.siteUrl}/app/membership`,
+  }, claim ? { idempotencyKey: `membership-checkout-${claim}` } : undefined).catch(async (e) => {
+    if (claim) await db?.rpc("release_membership_checkout", { p_claim: claim });
+    throw e;
   });
+  if (claim) {
+    // A newer checkout for this member started meanwhile: close this one so only one can ever be paid.
+    const { data: attached } = await db!.rpc("attach_membership_checkout", { p_claim: claim, p_session: session.id });
+    if (attached !== true) {
+      await stripe.checkout.sessions.expire(session.id).catch(() => null);
+      return NextResponse.json({ error: "A newer checkout was started in another window. Please continue there." }, { status: 409 });
+    }
+  }
   if (trial) {
     const admin = createAdminClient();
     const { data: reserved } = admin ? await admin.rpc("trial_reserve", { p: viewer.id, p_package: metadata.tier_slug, p_session: session.id }) : { data: false };
     if (!reserved) {
       await stripe.checkout.sessions.expire(session.id).catch(() => null);
+      if (claim) await db?.rpc("release_membership_checkout", { p_claim: claim });
       return NextResponse.json({ error: "Your trial has already been used. Please choose a membership to continue." }, { status: 409 });
     }
   }

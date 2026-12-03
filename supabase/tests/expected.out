@@ -1630,3 +1630,26 @@ v67-19) Duplicate charges: checkout cannot start a second membership; a repeated
 false|true
 1
 ERROR:  permission denied for function can_start_membership_checkout
+v68-1) Checkout gate: no membership may start; active, incomplete and trialing members may not (expect t|f|f|f):
+t|f|f|f
+v68-2) A member who already holds a membership cannot claim a checkout (expect f|member):
+f|member
+v68-3) Two simultaneous checkouts: the first is superseded (its Stripe session returned for expiry), only one stays in progress, and the superseded one can no longer open (expect t|cs_v68_first|1|f|t):
+t
+t|cs_v68_first|1|f|t
+v68-4) The database itself refuses a second checkout in progress for the same member (expect refused):
+refused
+v68-5) Webhook records the outcome: completed and expired checkouts (expect completed|superseded):
+
+completed|superseded
+v68-6) Duplicate membership: the newer subscription is identified for correction and the earlier one kept; a single membership is not a duplicate (expect sub_v68_04a||):
+sub_v68_04a||
+v68-7) Welcome email claimed exactly once per membership, never for an incomplete payment; it can be claimed once that payment recovers (expect t|f|f|t|f):
+t|f|f
+t|f
+v68-8) Members cannot run the billing functions or read billing records; the owner can read corrections and email delivery records (expect denied|0|0|1|1):
+denied|0|0|1|1
+v68-9) A delivery is recorded once per key (expect 1):
+1
+v68-10) A membership already welcomed (as every existing membership is marked by the migration) never receives another welcome (expect f):
+f
