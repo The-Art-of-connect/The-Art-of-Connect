@@ -954,10 +954,10 @@ ERROR:  This discussion is not open for comments right now.
 v43-7) A member cannot approve topics or use moderator actions (expect 0, then error):
 0
 ERROR:  Only authorized moderators can do this.
-v43-8) The Safety Shield refuses personal information, even if the page is bypassed (expect phone, email, ssn, card, then allowed):
+v43-8) The Safety Shield refuses personal information, even if the page is bypassed (expect phone, email, phone+ssn (introduced as "my number"), card, then allowed):
 {phone}
 {email}
-{ssn}
+{phone,ssn}
 {card}
 t
 v43-9) A comment with a phone number is blocked (expect SAFETY_SHIELD error):
@@ -1696,3 +1696,62 @@ v69-13) Reminders are off by default; with them on, the 30-day and then the 7-da
 30
 7
 0
+v70-1) New categories: home address, international phone, obfuscated email, precise location, social handle (expect address|phone|email|location|location|location|social|social|social):
+address|phone|email|location|location|location|social|social|social
+v70-2) No false alarm on prices, dates, years, distances, websites or an ordinary @mention (expect 0):
+0
+v70-3) Connect: connection notes, conversation titles, communities, profile location and photo captions are guarded (expect five SAFETY_SHIELD errors: phone, email, social, address, location):
+ERROR:  SAFETY_SHIELD:phone
+ERROR:  SAFETY_SHIELD:email
+ERROR:  SAFETY_SHIELD:social
+ERROR:  SAFETY_SHIELD:address
+ERROR:  SAFETY_SHIELD:location
+v70-4) Events: text is guarded; a public venue address is allowed only in the venue field, coordinates are not (expect SAFETY_SHIELD:address, 1, SAFETY_SHIELD:location):
+ERROR:  SAFETY_SHIELD:address
+1
+ERROR:  SAFETY_SHIELD:location
+v70-5) In Love profiles are guarded (expect SAFETY_SHIELD:social):
+ERROR:  SAFETY_SHIELD:social
+v70-6) Professional Society: profile text, board posts, webinars, webinar questions and acknowledgements are guarded (expect five SAFETY_SHIELD errors: phone, location, email, social, address):
+ERROR:  SAFETY_SHIELD:phone
+ERROR:  SAFETY_SHIELD:location
+ERROR:  SAFETY_SHIELD:email
+ERROR:  SAFETY_SHIELD:social
+ERROR:  SAFETY_SHIELD:address
+v70-7) Business Deal Room attachments and meetings keep the approved rule: identity and financial details refused, contact passes the Shield (expect SAFETY_SHIELD:ssn, SAFETY_SHIELD:card, then a foreign-key error, not a Shield error):
+ERROR:  SAFETY_SHIELD:ssn
+ERROR:  SAFETY_SHIELD:card
+ERROR:  insert or update on table "room_meetings" violates foreign key constraint "room_meetings_room_id_fkey"
+v70-8) Public business contact: the owner submits, it waits for review and other members cannot see it; self-approval is refused (expect pending|0, then error):
+pending
+0
+ERROR:  Public business contact details are approved by our review team.
+v70-9) A moderator approves it; Professional Society members then see it, members outside it do not (expect approved, 1, 0):
+approved
+1
+0
+v70-10) Editing a contact sends it back for review; a moderator cannot rewrite it (expect pending|0, then error):
+pending
+0
+ERROR:  Only the business owner edits its contact details.
+v70-11) The exemption is limited to each designated column: a handle in the address, an SSN beside the phone and a map link as the website are refused, and the same phone in the profile text stays refused (expect SAFETY_SHIELD:social, SAFETY_SHIELD:ssn, SAFETY_SHIELD:location, SAFETY_SHIELD:phone):
+ERROR:  SAFETY_SHIELD:social
+ERROR:  SAFETY_SHIELD:ssn
+ERROR:  SAFETY_SHIELD:location
+ERROR:  SAFETY_SHIELD:phone
+v70-12) Members can report private information in Connect and the Professional Society (expect 1|1):
+1|1
+v70-13) Only moderators read and remove a reported private message; it is replaced by a notice (expect error, error, then the message, message, and the notice|actioned):
+ERROR:  Not permitted
+ERROR:  Not permitted
+My friend lives on the corner by the fictional park
+message
+[Removed by a moderator to protect private information]|actioned
+v70-14) Refusals are logged as a place and categories only; private text cannot be logged as the place, unknown categories are dropped (expect t, error, f, then members see 0 and moderators 1):
+t
+ERROR:  Invalid surface
+f
+0
+1
+v70-15) The refusal log has no column that can hold the text (expect categories,created_at,id,source,surface,user_id|address,phone|0):
+categories,created_at,id,source,surface,user_id|address,phone|0

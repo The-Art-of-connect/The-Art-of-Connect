@@ -9,6 +9,7 @@ import { allow } from "@/lib/ratelimit";
 import type { ActionResult } from "@/app/actions/admin";
 import { EVENT_CATEGORIES, INTERESTS, REPORT_REASONS, SEEKING, TIMEZONES, cleanList } from "@/lib/social";
 import { cleanImage } from "@/lib/photo-image";
+import { privacyRefusal, shieldRefusal } from "@/lib/privacy-server";
 
 const ok = (message: string): ActionResult => ({ ok: true, message });
 const fail = (message: string): ActionResult => ({ ok: false, message });
@@ -43,8 +44,10 @@ export async function saveSocialProfile(_p: ActionResult, f: FormData): Promise<
     discoverable: f.get("discoverable") === "on", updated_at: new Date().toISOString(),
     profile_visibility: ["members", "connections", "elite"].includes(s(f, "profile_visibility")) ? s(f, "profile_visibility") : "members",
   };
+  const refused = await privacyRefusal(m.db, "social.profile", [row.headline, row.bio, row.city, row.region, row.country]);
+  if (refused) return fail(refused);
   const { error } = await m.db.from("social_profiles").upsert(row);
-  if (error) return fail(error.message.includes("Elite") ? error.message : "Not saved. Please try again.");
+  if (error) return fail((await shieldRefusal(m.db, "social.profile", error)) ?? (error.message.includes("Elite") ? error.message : "Not saved. Please try again."));
   revalidatePath("/app/connect", "layout");
   return ok("Your profile is saved.");
 }
@@ -53,11 +56,16 @@ export async function uploadSocialPhoto(_p: ActionResult, f: FormData): Promise<
   const m = await member(); if (!m) return SIGN_IN;
   const file = fileFrom(f, "photo"); if (!file) return fail("Choose a photograph.");
   if (!(await allow(`photo:${m.viewer.id}`, 30, 3600))) return fail("Please wait a little before adding more photographs.");
+  const caption = s(f, "caption", 300) || null;
+  const refusedCaption = await privacyRefusal(m.db, "social.photo_caption", [caption]);
+  if (refusedCaption) return fail(refusedCaption);
   const up = await uploadImage(m, file); if ("error" in up) return fail(up.error!);
   const visibility = ["members", "connections", "private"].includes(s(f, "visibility")) ? s(f, "visibility") : "members";
-  const { error } = await m.db.from("social_photos").insert({ user_id: m.viewer.id, path: up.path, caption: s(f, "caption", 300) || null, visibility });
+  const { error } = await m.db.from("social_photos").insert({ user_id: m.viewer.id, path: up.path, caption, visibility });
   if (error) {
     await m.db.storage.from("member-photos").remove([up.path]);
+    const shielded = await shieldRefusal(m.db, "social.photo_caption", error);
+    if (shielded) return fail(shielded);
     return fail(error.message.includes("limit") ? "You've reached your photograph limit for your membership." : "Not saved. Please try again.");
   }
   if (f.get("avatar") === "on") await m.db.from("social_profiles").upsert({ user_id: m.viewer.id, avatar_path: up.path });
@@ -96,11 +104,13 @@ export async function createPost(_p: ActionResult, f: FormData): Promise<ActionR
   const circle = audienceRaw.startsWith("circle:") ? audienceRaw.slice(7) : null;
   const audience = circle ? "circle" : audienceRaw === "connections" ? "connections" : "members";
   if (circle && !UUID.test(circle)) return fail("Choose who can see this.");
+  const refusedPost = await privacyRefusal(m.db, "social.post", [body]);
+  if (refusedPost) return fail(refusedPost);
   let photo_path: string | null = null;
   if (file) { const up = await uploadImage(m, file); if ("error" in up) return fail(up.error!); photo_path = up.path; }
   const kind = ["thought", "accomplishment", "life_update", "education", "recommendation"].includes(s(f, "kind")) ? s(f, "kind") : photo_path ? "photo" : "thought";
   const { error } = await m.db.from("social_posts").insert({ author_id: m.viewer.id, body, photo_path, audience, circle_id: circle, kind });
-  if (error) { if (photo_path) await m.db.storage.from("member-photos").remove([photo_path]); return fail("Not shared. Please try again."); }
+  if (error) { if (photo_path) await m.db.storage.from("member-photos").remove([photo_path]); return fail((await shieldRefusal(m.db, "social.post", error)) ?? "Not shared. Please try again."); }
   revalidatePath("/app/connect", "layout");
   return ok("Shared.");
 }
@@ -131,8 +141,10 @@ export async function addComment(_p: ActionResult, f: FormData): Promise<ActionR
   if (!(await allow(`comment:${m.viewer.id}`, 60, 3600))) return fail("Please slow down a little.");
   const row = UUID.test(post) ? { post_id: post } : UUID.test(event) ? { event_id: event } : null;
   if (!row) return fail("Not found.");
+  const refused = await privacyRefusal(m.db, "social.comment", [body]);
+  if (refused) return fail(refused);
   const { error } = await m.db.from("social_comments").insert({ ...row, author_id: m.viewer.id, body });
-  if (error) return fail("Not posted.");
+  if (error) return fail((await shieldRefusal(m.db, "social.comment", error)) ?? "Not posted.");
   revalidatePath("/app/connect", "layout");
   return ok("Posted.");
 }
@@ -156,8 +168,11 @@ export async function connectionAction(_p: ActionResult, f: FormData): Promise<A
     const intention = s(f, "intention", 30);
     if (!SEEKING.some(([k]) => k === intention)) return fail("Choose what kind of connection you'd like.");
     if (!(await allow(`connect:${m.viewer.id}`, 40, 86400))) return fail("You've sent many requests today. Please try again tomorrow.");
-    const { error } = await m.db.from("social_connections").insert({ requester_id: m.viewer.id, addressee_id: other, intention, note: s(f, "note", 300) || null });
-    if (error) return fail("A request already exists, or this member isn't available.");
+    const note = s(f, "note", 300) || null;
+    const refused = await privacyRefusal(m.db, "social.connection_note", [note]);
+    if (refused) return fail(refused);
+    const { error } = await m.db.from("social_connections").insert({ requester_id: m.viewer.id, addressee_id: other, intention, note });
+    if (error) return fail((await shieldRefusal(m.db, "social.connection_note", error)) ?? "A request already exists, or this member isn't available.");
   } else if (op === "accept" || op === "decline") {
     await m.db.from("social_connections").update({ status: op === "accept" ? "accepted" : "declined", responded_at: new Date().toISOString() }).eq("requester_id", other).eq("addressee_id", m.viewer.id);
   } else if (op === "remove") {
@@ -197,11 +212,13 @@ export async function proposeCircle(_p: ActionResult, f: FormData): Promise<Acti
   if (name.length < 3) return fail("Give your circle a name.");
   const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48)}-${randomUUID().slice(0, 6)}`;
   const category = ["business", "life", "wellness", "culture", "local"].includes(s(f, "category")) ? s(f, "category") : "life";
+  const refused = await privacyRefusal(m.db, "social.circle", [name, s(f, "tagline", 160), s(f, "description", 2000)]);
+  if (refused) return fail(refused);
   const { error } = await m.db.from("social_circles").insert({
     slug, name, tagline: s(f, "tagline", 160) || null, description: s(f, "description", 2000) || null, category,
     interests: cleanList(f.getAll("interests"), INTERESTS, 6), status: "proposed", created_by: m.viewer.id,
   });
-  if (error) return fail("Not sent. Please try again.");
+  if (error) return fail((await shieldRefusal(m.db, "social.circle", error)) ?? "Not sent. Please try again.");
   return ok("Thank you. Your circle is with our founder for approval; you'll host it once approved.");
 }
 
@@ -228,6 +245,11 @@ export async function createEvent(_p: ActionResult, f: FormData): Promise<Action
   const audienceRaw = s(f, "audience", 60);
   const circle = audienceRaw.startsWith("circle:") ? audienceRaw.slice(7) : null;
   const eligibility = ["all", "couples", "singles", "elite"].includes(s(f, "eligibility")) ? s(f, "eligibility") : "all";
+  // A public venue's street address is official event information; everything else follows the full Safety Shield.
+  const refused = (await privacyRefusal(m.db, "social.event", [title, s(f, "description", 4000), organizer, s(f, "cost_text", 80), s(f, "city", 80), s(f, "region", 80), s(f, "country", 80)]))
+    ?? (await privacyRefusal(m.db, "social.event_venue", [s(f, "venue", 200)], ["address"]))
+    ?? (await privacyRefusal(m.db, "social.event_link", [url], ["social"]));
+  if (refused) return fail(refused);
   let photo_path: string | null = null;
   const file = fileFrom(f, "photo");
   if (file) { const up = await uploadImage(m, file); if ("error" in up) return fail(up.error!); photo_path = up.path; }
@@ -241,7 +263,7 @@ export async function createEvent(_p: ActionResult, f: FormData): Promise<Action
     organizer_name: organizer || m.viewer.displayName || null, eligibility,
     audience: circle ? "circle" : audienceRaw === "connections" ? "connections" : "members", circle_id: circle && UUID.test(circle) ? circle : null, photo_path,
   }).select("id").single();
-  if (error || !data) { if (photo_path) await m.db.storage.from("member-photos").remove([photo_path]); return fail("Not shared. Please check the details."); }
+  if (error || !data) { if (photo_path) await m.db.storage.from("member-photos").remove([photo_path]); return fail((await shieldRefusal(m.db, "social.event", error)) ?? "Not shared. Please check the details."); }
   if (f.get("to_feed") === "on") await m.db.from("social_posts").insert({ author_id: m.viewer.id, kind: "event", event_id: data.id, body: null, audience: circle ? "circle" : "members", circle_id: circle && UUID.test(circle) ? circle : null });
   revalidatePath("/app/connect", "layout");
   redirect(`/app/connect/events/${data.id}`);
@@ -294,8 +316,10 @@ export async function startConversation(_p: ActionResult, f: FormData): Promise<
   const m = await member(); if (!m) return SIGN_IN;
   const ids = f.getAll("members").map(String).filter((x) => UUID.test(x));
   const event = s(f, "event_id", 40);
+  const refused = await privacyRefusal(m.db, "social.conversation", [s(f, "title", 120)]);
+  if (refused) return fail(refused);
   const { data, error } = await m.db.rpc("social_start_conversation", { p_members: ids, p_title: s(f, "title", 120) || null, p_event: UUID.test(event) ? event : null });
-  if (error || !data) return fail(error?.message.includes("connections") ? "You can message your connections only." : "Choose who to include.");
+  if (error || !data) return fail((await shieldRefusal(m.db, "social.conversation", error)) ?? (error?.message.includes("connections") ? "You can message your connections only." : "Choose who to include."));
   redirect(`/app/connect/messages/${data}`);
 }
 
@@ -304,8 +328,10 @@ export async function sendMessage(_p: ActionResult, f: FormData): Promise<Action
   const id = s(f, "conversation_id", 40); const body = s(f, "body", 4000);
   if (!UUID.test(id) || !body) return fail("Write a message first.");
   if (!(await allow(`msg:${m.viewer.id}`, 120, 3600))) return fail("Please slow down a little.");
+  const refused = await privacyRefusal(m.db, "social.message", [body]);
+  if (refused) return fail(refused);
   const { error } = await m.db.from("social_messages").insert({ conversation_id: id, sender_id: m.viewer.id, body });
-  if (error) return fail("Not sent.");
+  if (error) return fail((await shieldRefusal(m.db, "social.message", error)) ?? "Not sent.");
   await m.db.from("social_conversation_members").update({ last_read_at: new Date().toISOString() }).eq("conversation_id", id).eq("user_id", m.viewer.id);
   revalidatePath(`/app/connect/messages/${id}`);
   return ok("Sent.");
@@ -326,9 +352,13 @@ export async function resolveSocialReport(_p: ActionResult, f: FormData): Promis
   const { data: r } = await st.db.from("social_reports").select("target_type, target_id").eq("id", id).maybeSingle();
   if (!r) return fail("Not found.");
   if (decision === "remove") {
-    const table = ({ post: "social_posts", comment: "social_comments", event: "social_events", photo: "social_photos" } as Record<string, string>)[r.target_type];
-    if (table) await st.db.from(table).update({ status: "removed" }).eq("id", r.target_id);
-    if (r.target_type === "circle") await st.db.from("social_circles").update({ status: "archived" }).eq("id", r.target_id);
+    // Removes posts, comments, events, photographs and circles, and also private messages (replaced by a notice) and
+    // profile text (cleared), which moderators can't otherwise change. The database function resolves the report too.
+    const { error } = await st.db.rpc("privacy_remove_reported", { p_report: id });
+    if (error) return fail("Not removed. Please try again.");
+    await audit("social.report_remove", "social_reports", id, { target: r.target_type });
+    revalidatePath("/admin/social");
+    return ok("Removed and resolved.");
   }
   await st.db.from("social_reports").update({ status: decision === "dismiss" ? "dismissed" : "actioned", resolved_by: st.viewer.id, resolved_at: new Date().toISOString() }).eq("id", id);
   await audit(`social.report_${decision}`, "social_reports", id, { target: r.target_type });

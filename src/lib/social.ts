@@ -51,7 +51,8 @@ export const POST_KINDS = [
 
 export const REPORT_REASONS = [
   ["harassment", "Harassment or disrespect"], ["spam", "Spam"], ["fraud", "Fraud or payment request"],
-  ["inappropriate", "Inappropriate content"], ["misleading", "Misleading listing"], ["safety", "Safety concern"], ["other", "Something else"],
+  ["inappropriate", "Inappropriate content"], ["misleading", "Misleading listing"], ["safety", "Safety concern"],
+  ["private_information", "Shares private information (address, phone, location, handle)"], ["other", "Something else"],
 ] as const;
 
 export const TIMEZONES = [

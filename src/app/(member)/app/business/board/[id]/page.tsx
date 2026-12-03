@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { INTENTS, POST_STATUS, STAGES, US_STATES } from "@/lib/business-options";
 import { connectPrivately, reportBusiness, setPostStatus, toggleSavedPost } from "@/app/actions/business";
 import { ActionForm } from "@/components/admin/ActionForm";
+import { PublicContactDetails } from "@/components/business/PublicContact";
 
 export const dynamic = "force-dynamic";
 
@@ -15,11 +16,13 @@ export default async function PostDetail({ params }: { params: Promise<{ id: str
   const biz = supabase.schema("business");
   const { data: p } = await biz.from("posts").select("*").eq("id", id).maybeSingle();
   if (!p) notFound();
-  const [{ data: author }, { data: cat }, { data: saved }, { data: existing }] = await Promise.all([
+  const [{ data: author }, { data: cat }, { data: saved }, { data: existing }, { data: contact }] = await Promise.all([
     biz.from("profiles").select("company, display_name, headline, industry").eq("user_id", p.author_id).maybeSingle(),
     biz.from("categories").select("name").eq("slug", p.category).maybeSingle(),
     biz.from("saved_posts").select("post_id").eq("user_id", viewer.id).eq("post_id", id).maybeSingle(),
     biz.from("conversations").select("id, status").eq("post_id", id).eq("requester_id", viewer.id).in("status", ["requested", "accepted"]).maybeSingle(),
+    // Reviewed public business contact (row-level security returns it only once approved, and only inside the Society).
+    biz.from("public_contacts").select("business_phone, business_email, website, business_address").eq("user_id", p.author_id).eq("status", "approved").maybeSingle(),
   ]);
   const mine = p.author_id === viewer.id;
 
@@ -39,6 +42,7 @@ export default async function PostDetail({ params }: { params: Promise<{ id: str
           <p className="font-semibold">{author?.display_name || author?.company || "A Professional Society member"}</p>
           {author?.headline && <p className="text-muted">{author.headline}</p>}
           <p className="mt-1 text-xs text-faint">Posted {new Date(p.created_at).toLocaleDateString("en-US", { dateStyle: "long" })}</p>
+          <PublicContactDetails contact={contact} />
         </div>
       </article>
 
@@ -82,7 +86,7 @@ export default async function PostDetail({ params }: { params: Promise<{ id: str
                 <input type="hidden" name="postId" value={p.id} /><input type="hidden" name="userId" value={p.author_id} />
                 <select name="reason" required className="field" aria-label="Reason">
                   <option value="spam">Spam</option><option value="solicitation">Sales solicitation</option><option value="fraud">Fraud or investment scheme</option>
-                  <option value="impersonation">Impersonation</option><option value="inappropriate">Inappropriate</option><option value="other">Other</option>
+                  <option value="impersonation">Impersonation</option><option value="inappropriate">Inappropriate</option><option value="private_information">Private information (address, phone, location)</option><option value="other">Other</option>
                 </select>
                 <textarea name="details" placeholder="What happened? (optional)" className="field !min-h-[70px]" />
                 <label className="flex items-center gap-2 text-xs"><input type="checkbox" name="block" className="accent-[var(--champagne)]" /> Also block this member</label>

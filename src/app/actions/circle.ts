@@ -6,6 +6,7 @@ import { serverSecret } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CATEGORIES, screen, shieldMessage } from "@/lib/circle";
+import { privacyRefusal } from "@/lib/privacy-server";
 import { VISION_CATEGORIES } from "@/lib/sanctuary";
 
 /** The Becoming Circle (founder directive 19): written participation, polls, suggestions, reports and moderation. */
@@ -56,6 +57,7 @@ export async function postToCircle(_p: R, f: FormData): Promise<R> {
   const confirmed = f.get("confirm_respectful") === "on";
   const s = screen(body, { confirmedRespectful: confirmed });
   if (!s.ok) {
+    if (s.kind === "personal") await privacyRefusal(m.db, "circle.post", [body]); // logs the categories only
     if (s.kind === "threat" || s.kind === "fraud") await recordBlocked(topic.data, m.viewer.id, s.kind, body);
     return fail(s.kind === "disrespect" ? `${s.message} If you're sure it is respectful, tick "My words are respectful" and post again.` : s.message);
   }
@@ -98,6 +100,7 @@ export async function suggestTopic(_p: R, f: FormData): Promise<R> {
   const category = z.enum(CATEGORIES.map(([k]) => k) as [string, ...string[]]).safeParse(f.get("category"));
   if (title.length < 5 || !category.success) return fail("Write your topic and choose a category.");
   const s = screen(`${title} ${str(f, "note", 1000)}`);
+  if (!s.ok && s.kind === "personal") await privacyRefusal(m.db, "circle.suggestion", [title, str(f, "note", 1000)]); // categories only
   if (!s.ok) return fail(s.message);
   const { error } = await m.db.from("circle_suggestions").insert({ user_id: m.viewer.id, title, category: category.data, note: str(f, "note", 1000) || null });
   if (error) return fail(shieldMessage(error.message) ?? (/three topics/.test(error.message) ? "You can suggest up to three topics a day." : "Your suggestion couldn't be saved."));

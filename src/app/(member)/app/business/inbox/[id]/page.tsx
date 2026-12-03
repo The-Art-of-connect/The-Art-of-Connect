@@ -125,7 +125,7 @@ export default async function Conversation({ params }: { params: Promise<{ id: s
             <input type="hidden" name="conversationId" value={id} /><input type="hidden" name="userId" value={other} />
             <select name="reason" required className="field" aria-label="Reason">
               <option value="spam">Spam</option><option value="solicitation">Unsolicited sales pitch</option><option value="fraud">Fraud or investment scheme</option>
-              <option value="harassment">Harassment</option><option value="impersonation">Impersonation</option><option value="other">Other</option>
+              <option value="harassment">Harassment</option><option value="impersonation">Impersonation</option><option value="private_information">Private information (address, phone, location)</option><option value="other">Other</option>
             </select>
             <textarea name="details" placeholder="What happened? (optional)" className="field !min-h-[60px]" />
             <label className="flex items-center gap-2 text-xs"><input type="checkbox" name="block" className="accent-[var(--champagne)]" /> Also block {otherName}</label>

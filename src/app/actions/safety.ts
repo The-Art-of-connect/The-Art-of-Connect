@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export type SafetyState = { ok: boolean; message: string } | null;
 
-const REASONS = ["harassment", "fake_profile", "scam_or_fraud", "inappropriate_content", "underage", "safety_concern", "other"] as const;
+const REASONS = ["harassment", "fake_profile", "scam_or_fraud", "inappropriate_content", "private_information", "underage", "safety_concern", "other"] as const;
 
 /** Member reports a concern about another member. */
 export async function reportMember(_p: SafetyState, f: FormData): Promise<SafetyState> {

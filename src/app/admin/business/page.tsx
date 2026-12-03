@@ -2,7 +2,7 @@ import { hasRole, requireStaff } from "@/lib/auth";
 import { rolesFor } from "@/lib/admin";
 import { createClient } from "@/lib/supabase/server";
 import { FEATURE_STATUS, HELP_NEEDED, HELP_OFFERED, US_STATES } from "@/lib/business-options";
-import { resolveBusinessReport, saveFeature, saveReadinessItem, saveReference, saveResource } from "@/app/actions/business-admin";
+import { resolveBusinessReport, reviewPublicContact, saveFeature, saveReadinessItem, saveReference, saveResource } from "@/app/actions/business-admin";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { Empty, PageHeader, Panel, Stat } from "@/components/admin/ui";
 
@@ -40,7 +40,8 @@ export default async function BusinessGrowthCenter() {
   const canMetrics = hasRole(viewer, ["owner", "executive"]);
   const supabase = (await createClient())!;
   const b = supabase.schema("business");
-  const [metricsRes, { data: features }, { data: industries }, { data: categories }, { data: readiness }, { data: resources }, { data: reports }] = await Promise.all([
+  const canReview = hasRole(viewer, ["owner", "moderator"]);
+  const [metricsRes, { data: features }, { data: industries }, { data: categories }, { data: readiness }, { data: resources }, { data: reports }, { data: contacts }] = await Promise.all([
     canMetrics ? b.rpc("community_metrics") : Promise.resolve({ data: null, error: null }),
     b.from("features").select("*").order("sort_order"),
     b.from("industries").select("*").order("sort_order"),
@@ -48,6 +49,9 @@ export default async function BusinessGrowthCenter() {
     b.from("readiness_items").select("*").order("sort_order"),
     b.from("resources").select("*").order("created_at", { ascending: false }),
     b.from("reports").select("id, reason, details, status, post_id, conversation_id, created_at").in("status", ["open", "reviewing"]).order("created_at", { ascending: false }),
+    canReview
+      ? b.from("public_contacts").select("user_id, business_phone, business_email, website, business_address, submitted_at").eq("status", "pending").order("submitted_at")
+      : Promise.resolve({ data: [] as { user_id: string; business_phone: string | null; business_email: string | null; website: string | null; business_address: string | null; submitted_at: string }[] }),
   ]);
   const m = (metricsRes.data ?? {}) as Metrics;
   const num = (k: string) => (typeof m[k] === "number" ? (m[k] as number) : 0);
@@ -135,12 +139,39 @@ export default async function BusinessGrowthCenter() {
           </ul>
         </Panel>
 
+        {canReview && (
+          <Panel title={`Public business contact — ${contacts?.length ?? 0} waiting for review`}>
+            <p className="px-5 pt-4 text-xs text-muted">
+              Approve only a business’s own public telephone, email, website and address (directive 53 §4). Decline anything that looks personal,
+              such as a mobile number used as a business line by a home-based business, or a home address. The exact approval rules await founder approval.
+            </p>
+            {contacts?.length ? (
+              <ul className="divide-y divide-line">
+                {contacts.map((c) => (
+                  <li key={c.user_id} className="px-5 py-4 text-sm">
+                    <p className="text-xs text-faint">Submitted {new Date(c.submitted_at).toLocaleString("en-US")}</p>
+                    <p className="mt-1">{[c.business_phone, c.business_email, c.website, c.business_address].filter(Boolean).join(" · ")}</p>
+                    <ActionForm action={reviewPublicContact} className="mt-3 flex flex-wrap items-center gap-2">
+                      <input type="hidden" name="userId" value={c.user_id} />
+                      <input name="note" maxLength={500} placeholder="Note to the member (shown if declined)" className="field !w-72" aria-label="Note" />
+                      <button name="decision" value="approved" className="btn btn-gold btn-sm">Approve</button>
+                      <button name="decision" value="declined" className="btn btn-ghost btn-sm">Decline</button>
+                    </ActionForm>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty>Nothing waiting.</Empty>
+            )}
+          </Panel>
+        )}
+
         <Panel title={`Reports — ${reports?.length ?? 0} open`}>
           {reports?.length ? (
             <ul className="divide-y divide-line">
               {reports.map((r) => (
                 <li key={r.id} className="px-5 py-4 text-sm">
-                  <p className="font-semibold capitalize">{r.reason} <span className="font-normal text-muted">· {new Date(r.created_at).toLocaleString("en-US")} · {r.post_id ? "Board post" : r.conversation_id ? "Private conversation" : "Member"}</span></p>
+                  <p className="font-semibold capitalize">{r.reason.replaceAll("_", " ")} <span className="font-normal text-muted">· {new Date(r.created_at).toLocaleString("en-US")} · {r.post_id ? "Board post" : r.conversation_id ? "Private conversation" : "Member"}</span></p>
                   {r.details && <p className="mt-1 text-muted">{r.details}</p>}
                   <ActionForm action={resolveBusinessReport} className="mt-3 flex flex-wrap items-center gap-2">
                     <input type="hidden" name="id" value={r.id} />

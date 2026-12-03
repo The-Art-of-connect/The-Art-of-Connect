@@ -2,6 +2,7 @@
  * The Becoming Circle (founder directive 19) and The Art of Connect Safety Shield. Pure, testable logic.
  * The database enforces the personal-information rules too (shield_findings); this adds respectful-wording screening.
  */
+import { findPrivate, privacyMessage, shieldCategories, type Category } from "./privacy-shield.ts";
 
 export const CATEGORIES = [
   ["everyday-life", "Everyday life"], ["relationships-marriage", "Relationships & marriage"], ["friendships", "Friendships"],
@@ -26,15 +27,7 @@ export function topicOpen(t: Topic, now = new Date()) {
 }
 
 // ─── Safety Shield ──────────────────────────────────────────────────────────────────────────
-const PERSONAL: [string, RegExp][] = [
-  ["an email address", /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i],
-  ["a phone number", /(\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/],
-  ["a Social Security number", /\b\d{3}-\d{2}-\d{4}\b/],
-  ["a card or account number", /\b(?:\d[ -]?){13,19}\b/],
-  ["bank details", /(routing|account|acct)\s*(number|no\.?|#)?\s*[:#]?\s*\d{6,}/i],
-  ["login details", /\b(password|passcode|pin|login)\s*(is|:|=)\s*\S+/i],
-  ["a street address", /\b\d{1,6}\s+[a-z0-9.' ]{2,40}\s(street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|court|ct|way|place|pl|terrace|circle)\b\.?/i],
-];
+// Personal information uses the one shared detector (src/lib/privacy-shield.ts), mirrored by public.shield_findings().
 // Serious: never published, recorded for moderators.
 const THREATS = [
   /\b(i('| a)?m|i will|i'll|gonna|going to)\s+(kill|hurt|beat|shoot|stab|find)\s+(you|u|him|her|them)\b/i,
@@ -52,16 +45,15 @@ const DISRESPECT = [
   /\b(idiot|moron|loser|stupid)\b/i, /\byou people\b/i,
 ];
 
-export type Screening = { ok: true } | { ok: false; kind: "personal" | "threat" | "fraud" | "disrespect"; message: string };
+export type Screening = { ok: true } | { ok: false; kind: "personal" | "threat" | "fraud" | "disrespect"; message: string; categories?: Category[] };
 
 /**
  * Screens a written contribution. Personal information is refused (the database refuses it too); threats and fraudulent
  * solicitations are blocked and recorded; disrespectful wording asks the member to revise. Website addresses are allowed.
  */
 export function screen(text: string, opts: { confirmedRespectful?: boolean } = {}): Screening {
-  for (const [what, re] of PERSONAL) if (re.test(text)) {
-    return { ok: false, kind: "personal", message: `For your privacy, please remove ${what} before posting. Share contact details only through approved, private channels. Public business websites are welcome.` };
-  }
+  const found = findPrivate(text);
+  if (found.length) return { ok: false, kind: "personal", categories: found, message: privacyMessage(found) };
   if (THREATS.some((r) => r.test(text))) return { ok: false, kind: "threat", message: "This can't be posted. Threats are never permitted, and this has been shared with our moderators." };
   if (FRAUD.some((r) => r.test(text))) return { ok: false, kind: "fraud", message: "Requests for money and investment promotions aren't permitted in discussions." };
   if (!opts.confirmedRespectful && DISRESPECT.some((r) => r.test(text))) {
@@ -72,7 +64,6 @@ export function screen(text: string, opts: { confirmedRespectful?: boolean } = {
 
 /** Database Safety Shield codes (SAFETY_SHIELD:phone,email) → a respectful message. */
 export function shieldMessage(err: string | undefined) {
-  const m = /SAFETY_SHIELD:([a-z,]+)/.exec(err ?? "");
-  if (!m) return null;
-  return "For your privacy, personal contact details, account numbers and login information can't be shared here. Please remove them and try again.";
+  const found = shieldCategories(err);
+  return found ? privacyMessage(found) : null;
 }

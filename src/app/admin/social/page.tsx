@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { PageHeader, Stat } from "@/components/admin/ui";
 import { archiveCircle, createOfficialCircle, decideCircle, renameCircle, resolveSocialReport, saveCircleCategory } from "@/app/actions/social";
-import { CIRCLE_KIND_LABEL, ELIGIBILITY_LABEL, INTERESTS } from "@/lib/social";
+import { CIRCLE_KIND_LABEL, ELIGIBILITY_LABEL, INTERESTS, REPORT_REASONS } from "@/lib/social";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Community & Social" };
@@ -26,6 +26,11 @@ export default async function SocialAdmin() {
     db.from("social_connections").select("id", { count: "exact", head: true }).eq("status", "accepted"),
     db.from("social_circle_members").select("circle_id"),
   ]);
+  // Reported private information and reported private messages: moderators see the reported item itself so they can decide
+  // (a private message is readable only once a participant has reported it; directive 53 §4).
+  const needsText = (reports ?? []).filter((r) => r.reason === "private_information" || r.target_type === "message" || r.target_type === "member").slice(0, 40);
+  const reportedText = Object.fromEntries(await Promise.all(needsText.map(async (r) => [r.id, (await db.rpc("privacy_report_target", { p_report: r.id })).data as string | null] as const)));
+  const reasonLabel = Object.fromEntries(REPORT_REASONS) as Record<string, string>;
   const size = (members.data ?? []).reduce<Record<string, number>>((a, m) => ((a[m.circle_id] = (a[m.circle_id] ?? 0) + 1), a), {});
   const catName = Object.fromEntries((cats ?? []).map((c) => [c.key, c.name]));
 
@@ -48,11 +53,12 @@ export default async function SocialAdmin() {
             <ActionForm key={r.id} action={resolveSocialReport} className="glass flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
               <input type="hidden" name="id" value={r.id} />
               <div className="min-w-0 flex-1">
-                <p className="font-semibold">{r.target_type} · {r.reason}{r.automatic ? " · automatic" : ""}</p>
+                <p className="font-semibold">{r.target_type} · {reasonLabel[r.reason] ?? r.reason}{r.automatic ? " · automatic" : ""}</p>
                 {r.details && <p className="text-xs text-muted">{r.details}</p>}
+                {reportedText[r.id] && <p className="mt-1 rounded-lg border border-line p-2 text-xs"><span className="text-faint">Reported content: </span>{reportedText[r.id]}</p>}
                 <p className="text-xs text-faint">{new Date(r.created_at).toLocaleString("en-US")} · <TargetLink type={r.target_type} id={r.target_id} /></p>
               </div>
-              <div className="flex gap-2"><button name="decision" value="remove" className="btn btn-gold btn-sm">Remove content</button><button name="decision" value="actioned" className="btn btn-ghost btn-sm">Resolved</button><button name="decision" value="dismiss" className="btn btn-ghost btn-sm">Dismiss</button></div>
+              <div className="flex gap-2"><button name="decision" value="remove" className="btn btn-gold btn-sm">{r.target_type === "member" ? "Clear profile text" : "Remove content"}</button><button name="decision" value="actioned" className="btn btn-ghost btn-sm">Resolved</button><button name="decision" value="dismiss" className="btn btn-ghost btn-sm">Dismiss</button></div>
             </ActionForm>
           ))}</div>
         )}

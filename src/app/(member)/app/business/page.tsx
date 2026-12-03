@@ -10,6 +10,7 @@ import { Greeting } from "@/components/business/Greeting";
 import { insightForToday } from "@/lib/business-insights";
 import { formatWhen } from "@/lib/webinars";
 import { DiscoveryInvite } from "@/components/DiscoveryInvite";
+import { PublicContactForm, type PublicContact } from "@/components/business/PublicContact";
 
 export const metadata = { title: "The Professional Society" };
 export const dynamic = "force-dynamic";
@@ -30,11 +31,12 @@ export default async function BusinessHome({ searchParams }: { searchParams: Pro
     biz.from("conversations").select("id, status, recipient_id").order("last_message_at", { ascending: false }),
   ]);
   // Live community figures — real records only, never placeholders.
-  const [{ count: openPosts }, { data: nextWebinars }, { data: used }, { data: allowance }] = await Promise.all([
+  const [{ count: openPosts }, { data: nextWebinars }, { data: used }, { data: allowance }, { data: publicContact }] = await Promise.all([
     biz.from("posts").select("id", { count: "exact", head: true }).eq("status", "published"),
     biz.from("webinars").select("id, title, host_display_name, starts_at, time_zone").eq("status", "approved").gt("starts_at", new Date().toISOString()).order("starts_at").limit(1),
     biz.rpc("complimentary_used"),
     biz.rpc("complimentary_allowance"),
+    biz.from("public_contacts").select("business_phone, business_email, website, business_address, status, review_note").eq("user_id", viewer.id).maybeSingle(),
   ]);
 
   const doneSet = new Set((done ?? []).map((d) => d.item_key));
@@ -237,6 +239,8 @@ export default async function BusinessHome({ searchParams }: { searchParams: Pro
               <p className="mt-1 text-sm">{(profile.help_offered ?? []).map((h: string) => HELP_OFFERED[h]).join(" · ") || "—"}</p>
               <p className="mt-4 text-xs text-muted">{profile.public_profile_consent ? "Your profile is shown on the public Explore page." : "Your profile is not public."}</p>
             </section>
+
+            {!preview && <PublicContactForm contact={(publicContact as PublicContact | null) ?? null} />}
 
             <section className="glass p-7">
               <h2 className="text-lg font-semibold">Features</h2>
