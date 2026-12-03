@@ -33,7 +33,7 @@ insert into public.circle_posts (topic_id, author_id, body) select id, '00000000
 with u as (update public.circle_topics set status = 'approved' where status = 'draft' returning 1) select count(*) from u;
 select public.circle_moderate('pause', (select id from public.circle_topics where status = 'scheduled' and slot_start <= now()));
 reset role;
-\echo 'v43-8) The Safety Shield refuses personal information, even if the page is bypassed (expect phone, email, ssn, card, then allowed):'
+\echo 'v43-8) The Safety Shield refuses personal information, even if the page is bypassed (expect phone, email, phone+ssn (introduced as "my number"), card, then allowed):'
 delete from public.circle_posts;
 select public.shield_findings('Call me at (404) 555-1212');
 select public.shield_findings('write to jane.doe@gmail.com');

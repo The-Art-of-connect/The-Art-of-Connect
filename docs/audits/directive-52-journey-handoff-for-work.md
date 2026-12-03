@@ -51,3 +51,24 @@ It isn't built, and today no one can move minutes. Security check v67-18 shows a
 | One partner holds Couples | Partner: their own allowance only |
 | Both hold Couples | Two independent allowances, no sharing |
 | Downgrade, separation, cancellation | Purchased minutes stay with the purchaser |
+
+## 5. Personal information protection in Journey (Directive 53 §4; Work's area)
+
+**Date:** December 3, 2026. Directive 53 §4 says: "Coordinate Journey-related protections with ChatGPT Work." Peace has not changed any Journey file. The platform side is done; the Journey side is Work's.
+
+**What exists for you to reuse (no new code needed to call it):**
+
+- `src/lib/privacy-shield.ts`: `findPrivate(text, allow?)` returns the categories found (`email`, `phone`, `ssn`, `card`, `bank`, `credentials`, `address`, `location`, `social`); `privacyMessage(categories)` is the member-facing refusal wording. Pure, no imports, safe in any runtime.
+- `src/lib/privacy-server.ts`: `privacyRefusal(db, surface, fields)` checks and logs (categories only); `shieldRefusal(db, surface, error)` handles a database refusal.
+- Database: `public.shield_findings(text)` is the same rule set (tests/privacy-shield.test.ts proves the two match pattern for pattern). `public.record_privacy_refusal(surface, categories)` writes the refusal log the owner sees in Content moderation. Use surface codes beginning `journey.` (for example `journey.share`, `journey.memory`).
+
+**Requested Journey behaviour:**
+
+1. **Anything Journey makes visible to another person** (Share Your Journey, partner-shared reflections, anything posted from a Journey conversation into Connect, circles or the Professional Society) must pass `findPrivate` first and be refused with `privacyMessage` if it finds anything. The receiving tables are already guarded by the database, so an unchecked path will fail there rather than leak, but the member deserves the friendly message.
+2. **Journey's own replies** must never repeat back, store in shared summaries, or volunteer another member's telephone number, address, email, exact location or social media handle, and must never help a member find one ("what is X's Instagram?", "where does X live?").
+3. **Private one-to-one conversations with Journey** may contain the member's own details (for example while planning a move). Do not refuse those; instead keep them out of `journey_memories` and long-term summaries unless the member explicitly asks Journey to remember them. Suggested: run `findPrivate` on candidate memories and drop or ask.
+4. **Voice transcripts**: apply rule 3 to `journey_voice_sessions.transcript` summaries; never write the private details into growth reports (directive 45 keeps member-reported facts, platform activity and AI observations separate; private contact details belong in none of them).
+5. **Refusal log**: when Journey refuses, call `record_privacy_refusal` with the categories only, never the text.
+6. **Business contact**: Journey may mention that a business has an approved public business contact, and point members to it in the Professional Society; it must not read out unapproved details.
+
+**Tests to agree together:** a Journey share containing "DM me on insta" is refused with the social-handle message and one `journey.share` row appears in `privacy_refusals` with `{social}` and no text; a memory candidate containing "I live at 42 Oak Street" is not stored as a memory; asking Journey for another member's address is declined.

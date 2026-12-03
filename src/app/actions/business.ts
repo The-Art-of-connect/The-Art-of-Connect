@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { CONTACT, FUTURE, HELP_NEEDED, HELP_OFFERED, MENTORSHIP, RELATIONSHIPS, SCOPES, STAGES, STRUCTURES, US_STATES, YEARS } from "@/lib/business-options";
 import type { ActionResult } from "@/app/actions/admin";
 import { friendly } from "@/lib/connect360";
+import { privacyRefusal, shieldRefusal } from "@/lib/privacy-server";
 
 /**
  * The Professional Society — member actions. Every rule (who can post, who
@@ -31,7 +32,7 @@ async function db() {
 
 /** "Let's Talk About Your Business" — the business profile and both sides of the community. */
 export async function saveBusinessProfile(_p: ActionResult, f: FormData): Promise<ActionResult> {
-  const { viewer, biz } = await db();
+  const { viewer, supabase, biz } = await db();
   const company = str(f, "company", 160);
   if (!company) return fail("Please enter your business name.");
   const state = str(f, "state", 2).toUpperCase();
@@ -67,8 +68,12 @@ export async function saveBusinessProfile(_p: ActionResult, f: FormData): Promis
     public_profile_consent: consent,
     onboarding_completed_at: new Date().toISOString(),
   };
+  // Business contact details belong in the reviewed public business contact fields, never in profile text.
+  const refused = await privacyRefusal(supabase, "business.profile", [profile.company, profile.display_name, profile.headline, profile.offerings,
+    profile.leadership_role, profile.challenges, profile.goals_short, profile.goals_long, profile.about, profile.city]);
+  if (refused) return fail(refused);
   const { error } = await biz.from("profiles").upsert(profile, { onConflict: "user_id" });
-  if (error) return fail("Your profile could not be saved. Please try again.");
+  if (error) return fail((await shieldRefusal(supabase, "business.profile", error)) ?? "Your profile could not be saved. Please try again.");
 
   // Optional and private: never visible to other members, staff or the owner.
   const revenue = str(f, "revenue");
@@ -133,7 +138,7 @@ const postSchema = z.object({
 });
 
 export async function savePost(_p: ActionResult, f: FormData): Promise<ActionResult> {
-  const { viewer, biz } = await db();
+  const { viewer, supabase, biz } = await db();
   const parsed = postSchema.safeParse({
     intent: f.get("intent"), category: str(f, "category"), title: str(f, "title"), description: str(f, "description", 3000),
     industry: str(f, "industry") || undefined, city: str(f, "city") || undefined, state: str(f, "state").toUpperCase() || undefined,
@@ -146,10 +151,12 @@ export async function savePost(_p: ActionResult, f: FormData): Promise<ActionRes
     city: d.city ?? null, state: d.state && d.state in US_STATES ? d.state : null, scope: d.scope, stage: d.stage || null,
     expertise: d.expertise.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 12),
   };
+  const refused = await privacyRefusal(supabase, "business.post", [row.title, row.description, row.city]);
+  if (refused) return fail(refused);
   const id = str(f, "id", 40);
   if (id) {
     const { error } = await biz.from("posts").update(row).eq("id", id).eq("author_id", viewer.id);
-    if (error) return fail("Post not saved.");
+    if (error) return fail((await shieldRefusal(supabase, "business.post", error)) ?? "Post not saved.");
     revalidatePath(`/app/business/board/${id}`);
     return ok("Post updated.");
   }
@@ -181,7 +188,7 @@ export async function toggleSavedPost(_p: ActionResult, f: FormData): Promise<Ac
 
 /** "I Can Help — Connect Privately": a request with one introduction the other owner can accept or decline. */
 export async function connectPrivately(_p: ActionResult, f: FormData): Promise<ActionResult> {
-  const { viewer, biz } = await db();
+  const { viewer, supabase, biz } = await db();
   const postId = str(f, "postId", 40);
   const intro = str(f, "message", 4000);
   if (intro.length < 20) return fail("Introduce yourself and explain how you can help (a few sentences).");
@@ -195,7 +202,7 @@ export async function connectPrivately(_p: ActionResult, f: FormData): Promise<A
     return fail(dbMessage(error, "This owner isn’t accepting new requests right now."));
   }
   const { error: e2 } = await biz.from("messages").insert({ conversation_id: conv.id, sender_id: viewer.id, body: intro });
-  if (e2) return fail(dbMessage(e2, "Your introduction could not be sent."));
+  if (e2) return fail((await shieldRefusal(supabase, "business.message", e2)) ?? dbMessage(e2, "Your introduction could not be sent."));
   revalidatePath("/app/business/inbox");
   redirect(`/app/business/inbox/${conv.id}`);
 }
@@ -211,13 +218,13 @@ export async function respondToRequest(_p: ActionResult, f: FormData): Promise<A
 }
 
 export async function sendBusinessMessage(_p: ActionResult, f: FormData): Promise<ActionResult> {
-  const { viewer, biz } = await db();
+  const { viewer, supabase, biz } = await db();
   const body = str(f, "body", 4000);
   if (!body) return fail("Write a message.");
   if (!(await allow("business-message", 60, 3600))) return fail("You’re sending messages too quickly. Please wait a moment.");
   const id = str(f, "id", 40);
   const { error } = await biz.from("messages").insert({ conversation_id: id, sender_id: viewer.id, body });
-  if (error) return fail(dbMessage(error, "Message not sent."));
+  if (error) return fail((await shieldRefusal(supabase, "business.message", error)) ?? dbMessage(error, "Message not sent."));
   revalidatePath(`/app/business/inbox/${id}`);
   return ok("Sent.");
 }
@@ -241,20 +248,22 @@ export async function updateConversation(_p: ActionResult, f: FormData): Promise
 }
 
 export async function acknowledgeHelp(_p: ActionResult, f: FormData): Promise<ActionResult> {
-  const { viewer, biz } = await db();
+  const { viewer, supabase, biz } = await db();
   const id = str(f, "id", 40);
   const { data: c } = await biz.from("conversations").select("requester_id, recipient_id").eq("id", id).maybeSingle();
   if (!c) return fail("Conversation not found.");
   const to = c.requester_id === viewer.id ? c.recipient_id : c.requester_id;
+  const refused = await privacyRefusal(supabase, "business.acknowledgement", [str(f, "note", 600)]);
+  if (refused) return fail(refused);
   const { error } = await biz.from("acknowledgements").insert({ from_user: viewer.id, to_user: to, conversation_id: id, note: str(f, "note", 600) || null, is_public: f.get("public") === "on" });
-  if (error) return fail(error.code === "23505" ? "You’ve already thanked them for this connection." : "Not saved.");
+  if (error) return fail((await shieldRefusal(supabase, "business.acknowledgement", error)) ?? (error.code === "23505" ? "You’ve already thanked them for this connection." : "Not saved."));
   return ok("Thank you — your acknowledgement was shared with them.");
 }
 
 export async function reportBusiness(_p: ActionResult, f: FormData): Promise<ActionResult> {
   const { viewer, biz } = await db();
   const reason = str(f, "reason");
-  if (!["spam", "solicitation", "fraud", "harassment", "impersonation", "inappropriate", "other"].includes(reason)) return fail("Choose a reason.");
+  if (!["spam", "solicitation", "fraud", "harassment", "impersonation", "inappropriate", "private_information", "other"].includes(reason)) return fail("Choose a reason.");
   if (!(await allow("business-report", 10, 86400))) return fail("Too many reports today. Please email info@theartofconnect.com.");
   const { error } = await biz.from("reports").insert({
     reporter_id: viewer.id, reason, details: str(f, "details", 2000) || null,
@@ -267,4 +276,36 @@ export async function reportBusiness(_p: ActionResult, f: FormData): Promise<Act
   }
   revalidatePath("/app/business/inbox");
   return ok("Thank you. Our team will review this confidentially.");
+}
+
+/**
+ * Public business contact (directive 53 §4): optional business telephone, email, website and address. Each field may hold
+ * only its own kind of contact; every change waits for review by the owner or a moderator, and approved details are shown
+ * only inside the Professional Society. Personal contact details never belong here.
+ */
+export async function savePublicBusinessContact(_p: ActionResult, f: FormData): Promise<ActionResult> {
+  const { viewer, supabase, biz } = await db();
+  if (f.get("withdraw") === "1") {
+    await biz.from("public_contacts").update({ status: "withdrawn" }).eq("user_id", viewer.id);
+    revalidatePath("/app/business");
+    return ok("Your public business contact is withdrawn and no longer shown.");
+  }
+  const row = {
+    business_phone: str(f, "businessPhone", 25) || null, business_email: str(f, "businessEmail", 200).toLowerCase() || null,
+    website: str(f, "website", 300) || null, business_address: str(f, "businessAddress", 300) || null,
+  };
+  if (!row.business_phone && !row.business_email && !row.website && !row.business_address) return fail("Add at least one business contact detail.");
+  if (f.get("declared") !== "on") return fail("Please confirm these are your business’s public contact details, not personal ones.");
+  if (row.business_phone && !/^\+?[0-9 ().-]{7,25}$/.test(row.business_phone)) return fail("Enter the business telephone with digits only, for example +1 404 555 0100.");
+  if (row.business_email && !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(row.business_email)) return fail("Enter a valid business email address.");
+  if (row.website && !/^https:\/\/\S+$/.test(row.website)) return fail("The website must start with https://");
+  const refused = (await privacyRefusal(supabase, "business.public_contact", [row.business_phone], ["phone", "card"]))
+    ?? (await privacyRefusal(supabase, "business.public_contact", [row.business_email], ["email"]))
+    ?? (await privacyRefusal(supabase, "business.public_contact", [row.website], ["social"]))
+    ?? (await privacyRefusal(supabase, "business.public_contact", [row.business_address], ["address"]));
+  if (refused) return fail(refused);
+  const { error } = await biz.from("public_contacts").upsert({ user_id: viewer.id, ...row, declared_business: true }, { onConflict: "user_id" });
+  if (error) return fail((await shieldRefusal(supabase, "business.public_contact", error)) ?? "Not saved. Please complete your business profile first.");
+  revalidatePath("/app/business");
+  return ok("Thank you. Our review team will confirm these business details before they are shown to Professional Society members.");
 }

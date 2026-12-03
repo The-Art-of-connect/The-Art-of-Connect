@@ -2,6 +2,7 @@
  * CONNECT 360 member experience (founder directives 24–29): shared labels and friendly messages for the rules the database
  * enforces (Safety Shield, regulated-activity guard, readiness and entitlement checks).
  */
+import { privacyMessage, shieldCategories } from "./privacy-shield.ts";
 export const PURPOSES: Record<string, string> = {
   operational_partnership: "Operational partnership", strategic_collaboration: "Strategic collaboration", joint_venture_concept: "Joint venture concept",
   management_arrangement: "Management arrangement", acquisition: "Acquisition", expansion: "Expansion", leadership: "Leadership role",
@@ -62,7 +63,8 @@ export function friendly(err: string | undefined | null, fallback: string) {
     const items = reg[1].split(",").map((k) => REGULATED[k] ?? k).join(", ");
     return `The Art of Connect can't be used for ${items}. These remain restricted to protect members. Please rephrase, and speak with a licensed professional where appropriate.`;
   }
-  if (/SAFETY_SHIELD/.test(e)) return "For your privacy, personal contact details, account numbers and login information can't be shared here. Please remove them and try again.";
+  const shield = shieldCategories(e);
+  if (shield) return privacyMessage(shield);
   const known = /(Please approve your professional résumé[^.]*\.|This member is not accepting[^.]*\.|You have reached the number[^.]*\.|Invite someone to a Deal Room after[^.]*\.|Only the Deal Room owner[^.]*\.|Business participants must be members\.|part of Executive Private and Elite Concierge\.|This Deal Room has reached its advisor limit\.|Only an attorney[^.]*\.|Reviews are recorded[^.]*\.|This invitation (?:is no longer valid|has expired)\.|You cannot accept your own invitation\.|Please sign in to accept this invitation\.|Waiting for the other member[^.]*|This conversation is closed|Daily connection request limit reached)/.exec(e); // brand-check: allow (matches database text)
   // Database messages use the former short name; members always see the official name (directive 41).
   return (known ? known[1].replace(/^part of/, "This is part of") : fallback).replace(/(?<!Business )\bDeal Room/g, "Business Deal Room"); // brand-check: allow (matches database text)

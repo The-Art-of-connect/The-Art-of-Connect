@@ -6,6 +6,7 @@ import { audit } from "@/lib/admin";
 import { allow } from "@/lib/ratelimit";
 import { createClient } from "@/lib/supabase/server";
 import { readImage } from "@/lib/uploads";
+import { privacyRefusal, shieldRefusal } from "@/lib/privacy-server";
 import type { ActionResult } from "@/app/actions/admin";
 
 /**
@@ -57,12 +58,14 @@ export async function joinWebinar(_p: ActionResult, f: FormData): Promise<Action
 }
 
 export async function askQuestion(_p: ActionResult, f: FormData): Promise<ActionResult> {
-  const { viewer, biz } = await member();
+  const { viewer, supabase, biz } = await member();
   const body = str(f, "body", 1000);
   if (body.length < 3) return fail("Write your question.");
   if (!(await allow("webinar-question", 20, 3600))) return fail("You’ve asked a lot of questions — please wait a little.");
+  const refused = await privacyRefusal(supabase, "business.webinar_question", [body]);
+  if (refused) return fail(refused);
   const { error } = await biz.from("webinar_questions").insert({ webinar_id: str(f, "id", 40), user_id: viewer.id, body });
-  if (error) return fail("Please register for this webinar to ask a question.");
+  if (error) return fail((await shieldRefusal(supabase, "business.webinar_question", error)) ?? "Please register for this webinar to ask a question.");
   return ok("Your question was sent to the host.");
 }
 
@@ -134,14 +137,16 @@ export async function saveWebinar(_p: ActionResult, f: FormData): Promise<Action
     ...paths,
     ...(submit ? { status: "submitted" } : {}),
   };
+  const refused = await privacyRefusal(supabase, "business.webinar", [row.title, row.description, row.host_display_name, row.host_bio, ...row.learning_objectives]);
+  if (refused) return fail(refused);
   let webinarId = id;
   if (id) {
     const { error } = await biz.from("webinars").update(row).eq("id", id).eq("host_id", viewer.id);
-    if (error) return fail(dbMsg(error, "Not saved."));
+    if (error) return fail((await shieldRefusal(supabase, "business.webinar", error)) ?? dbMsg(error, "Not saved."));
   } else {
     if (!(await allow("webinar-create", 10, 86400))) return fail("You’ve created many webinars today. Please try again tomorrow.");
     const { data, error } = await biz.from("webinars").insert({ ...row, host_id: viewer.id, status: submit ? "submitted" : "draft" }).select("id").single();
-    if (error || !data) return fail(dbMsg(error, "Hosting is available to Professional Society members once it opens."));
+    if (error || !data) return fail((await shieldRefusal(supabase, "business.webinar", error)) ?? dbMsg(error, "Hosting is available to Professional Society members once it opens."));
     webinarId = data.id;
   }
   if (joinUrl) await biz.from("webinar_private").upsert({ webinar_id: webinarId, join_url: joinUrl, passcode: str(f, "passcode", 60) || null });

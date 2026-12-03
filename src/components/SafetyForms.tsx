@@ -18,6 +18,7 @@ export function ReportForm({ reportedUserId }: { reportedUserId?: string }) {
             <option value="fake_profile">Fake or misleading profile</option>
             <option value="scam_or_fraud">Scam, money request or fraud</option>
             <option value="inappropriate_content">Inappropriate content</option>
+            <option value="private_information">Shared private information (address, phone, location, handle)</option>
             <option value="underage">May not meet the age requirement</option>
             <option value="safety_concern">Safety concern</option>
             <option value="other">Something else</option>

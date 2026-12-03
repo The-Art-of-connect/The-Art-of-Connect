@@ -97,3 +97,17 @@ export async function resolveBusinessReport(_p: ActionResult, f: FormData): Prom
   revalidatePath("/admin/business");
   return ok("Report updated.");
 }
+
+/** Owner or moderator: approve or decline a business's public contact details (directive 53 §4). The database records who decided. */
+export async function reviewPublicContact(_p: ActionResult, f: FormData): Promise<ActionResult> {
+  await requireStaff(["owner", "moderator"]);
+  const b = (await createClient())!.schema("business");
+  const parsed = z.object({ userId: z.uuid(), decision: z.enum(["approved", "declined"]), note: z.string().max(500) })
+    .safeParse({ userId: f.get("userId"), decision: f.get("decision"), note: str(f, "note", 500) });
+  if (!parsed.success) return fail("Invalid request.");
+  const { error } = await b.from("public_contacts").update({ status: parsed.data.decision, review_note: parsed.data.note || null }).eq("user_id", parsed.data.userId);
+  if (error) return fail("Not saved.");
+  await audit(`business.public_contact.${parsed.data.decision}`, "business.public_contacts", parsed.data.userId);
+  revalidatePath("/admin/business");
+  return ok(parsed.data.decision === "approved" ? "Approved. Shown to Professional Society members." : "Declined. The member sees your note.");
+}

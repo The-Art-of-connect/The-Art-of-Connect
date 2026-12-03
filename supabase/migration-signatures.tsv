@@ -99,3 +99,4 @@
 20270207500001_journey_free_credits.sql	exists (select 1 from pg_proc where proname = 'journey_reserve_credit')
 20270208000001_journey_home_conversations.sql	to_regclass('public.journey_conversations_home_chat_recent_idx') is not null
 20270209000001_d52_pricing_individual_couples.sql	exists (select 1 from public.membership_addons where slug = 'connect-360')
+20270210000003_d53_personal_information_protection.sql	to_regclass('public.privacy_refusals') is not null

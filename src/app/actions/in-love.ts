@@ -10,6 +10,7 @@ import { sendEmail } from "@/lib/email";
 import { templates } from "@/lib/email-templates";
 import { env } from "@/lib/env";
 import { GENDERS, INTENTS, MOODS, REFLECTION_PROMPTS, SEEKING } from "@/lib/in-love";
+import { privacyRefusal, shieldRefusal } from "@/lib/privacy-server";
 
 /**
  * In Love (founder directive 38). The database enforces every rule: discovery shows only eligible, visible,
@@ -40,8 +41,10 @@ export async function saveLoveProfile(_p: R, f: FormData): Promise<R> {
     gender: str(f, "gender", 20) in GENDERS ? str(f, "gender", 20) : null,
     seeking: f.getAll("seeking").map(String).filter((x) => x in SEEKING),
   };
+  const refused = await privacyRefusal(m.db, "in_love.profile", [row.headline, row.about, row.city]);
+  if (refused) return fail(refused);
   const { error } = await m.rel.from("profiles").upsert(row, { onConflict: "user_id" });
-  if (error) return fail("Your profile couldn't be saved. Please try again.");
+  if (error) return fail((await shieldRefusal(m.db, "in_love.profile", error)) ?? "Your profile couldn't be saved. Please try again.");
   refresh();
   return ok(row.is_visible ? "Saved. Your profile is visible to compatible, verified singles." : "Saved. Your profile is private until you choose to be visible.");
 }
