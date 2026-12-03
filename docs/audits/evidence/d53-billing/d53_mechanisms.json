@@ -1,0 +1,45 @@
+{
+ "start": [
+  "active",
+  6999
+ ],
+ "downgrade_schedule": [
+  400,
+  "Received unknown parameter: phases[duration]",
+  []
+ ],
+ "downgrade_now": {
+  "price_now": 6999,
+  "metadata_now": "dual-society"
+ },
+ "downgrade_next_invoice": {
+  "total": 6999,
+  "lines": [
+   [
+    6999,
+    "1 \u00d7 Dual Society (at $69.99 / month)"
+   ]
+  ],
+  "error": null
+ },
+ "credit_balance": 0,
+ "upgrade_preview_due_now": [
+  3000,
+  null
+ ],
+ "upgrade_failed": {
+  "http": 200,
+  "pending_update": true,
+  "price_still": 6999,
+  "error": null
+ },
+ "upgrade_paid": {
+  "http": 200,
+  "pending_update": false,
+  "price_now": 9999,
+  "invoice_paid": 3000,
+  "invoice_status": "paid",
+  "billing_reason": "subscription_update",
+  "error": null
+ }
+}

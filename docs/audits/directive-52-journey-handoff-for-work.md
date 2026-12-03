@@ -67,3 +67,31 @@ The founder approved **Journey minute transfers (Share Your Journey)** and **rol
 **Still a founder decision:** the Couples Experience Journey allowance (§2).
 
 **Sandbox billing tests (same day) touched no Journey records.** Journey usage was unchanged (2 rows, same checksum).
+
+## 6. Directive 53 §6 approvals (December 3, 2026)
+
+ChatGPT Work remains responsible for Journey technical development. The founder approved:
+
+- individual Journey balances;
+- no inherited partner allowances;
+- automatic rollover of unused minutes;
+- continued use of accumulated minutes after a membership downgrade;
+- voluntary minute transfers between members through Share Your Journey;
+- additional minute purchases;
+- no discretionary refunds;
+- dynamic company spending controls with an additional **10% reserve**.
+
+**How the Directive 53 billing changes affect Journey (Peace's side, no Journey files changed):**
+
+- **Downgrades** now take effect at the next renewal (Stripe subscription schedule). The membership's `tier_slug` changes only when the new period starts, so a tier-based monthly allowance should change at that point, not when the member asks. Accumulated and rolled-over minutes stay with the member either way.
+- **Upgrades** take effect only after the prorated payment succeeds, through a `customer.subscription.updated` event with the new `tier_slug`. A higher allowance should start then, never on request.
+- **Corrected duplicate memberships** never grant anything: the webhook cancels and refunds them before access is calculated. No Journey allowance should be keyed to them (`public.billing_corrections` lists them).
+
+**Personal information protection (directive 53 §4):** the platform's shared detector (`public.shield_findings`, extended in this change set) covers addresses, phone numbers, emails, precise locations and social media handles. Applying it to Journey messages, and to anything Journey shows to other members, is Work's change. The privacy section below records the specifics.
+
+**Tests to run together once Work's changes land:**
+- rollover across a renewal;
+- downgrade keeps the accumulated minutes;
+- an upgrade allowance starts only after payment;
+- a transfer is atomic and requires the recipient's opt-in;
+- the company spending cap holds the 10% reserve.

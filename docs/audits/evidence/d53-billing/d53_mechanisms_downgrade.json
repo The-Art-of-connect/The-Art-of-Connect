@@ -1,0 +1,45 @@
+{
+ "subscribe": [
+  "active",
+  null
+ ],
+ "schedule": [
+  200,
+  null,
+  [
+   [
+    1796323137,
+    1799001537,
+    {
+     "tier_slug": "dual-society"
+    },
+    "price_1UieuD8DTxoWp8vWo4pfhrTm"
+   ],
+   [
+    1799001537,
+    1801679937,
+    {
+     "tier_slug": "professional-society"
+    },
+    "price_1UieuH8DTxoWp8vWxh6SeIHR"
+   ]
+  ],
+  1799001537
+ ],
+ "now": {
+  "price": 6999,
+  "tier": "dual-society",
+  "schedule": "sub_sched_1UieuG8DTxoWp8vWjfLgJqUK"
+ },
+ "next_invoice": {
+  "total": 4999,
+  "lines": [
+   [
+    4999,
+    "1 \u00d7 The Professional Society (at $49.99 / month)"
+   ]
+  ],
+  "err": null
+ },
+ "balance": 0
+}
